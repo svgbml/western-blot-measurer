@@ -5,6 +5,7 @@ Meet de banden op een foto van een western blot. Je trekt een kader om een rij b
 *English: measures band intensity on western blot images, with background subtraction, normalisation to a loading control or total protein, and warnings for saturated bands. Use the English button at the top right.*
 
 <!-- screenshots:start -->
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/overview-dark.png"><img src="docs/screenshots/overview.png" alt="Het voorbeeld in Blotmeter" width="1200"></picture>
 <!-- screenshots:end -->
 
 ## Gebruiken

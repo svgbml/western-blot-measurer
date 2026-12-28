@@ -1,0 +1,1659 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src https://raw.githubusercontent.com/svgbml/western-blot-measurer/program/; form-action 'none'; base-uri 'none'">
+<title>Blotmeter</title>
+<link rel="icon" href="data:,">
+<style>
+/* A blotting bench: the membrane on top, and under it one column per lane, so that a number stands below its band.
+   Each row of bands gets a colour of the prestained protein ladder. */
+:root { color-scheme:light dark;
+  --page:light-dark(#e6e9ea,#15181b); --paper:light-dark(#fff,#1f2327); --mist:light-dark(#f1f3f4,#282d32); --rule:light-dark(#c3cacd,#434b52);
+  --ink:light-dark(#15191c,#e9edef); --dim:light-dark(#50595e,#a9b3b9);
+  --act:light-dark(#15191c,#e9edef); --act-ink:light-dark(#fff,#15191c); --focus:light-dark(#0a63c9,#7db8ff);
+  --amber-ink:light-dark(#8a4500,#f7b766); --amber-wash:light-dark(#fdebd0,#3a2a14);
+  --s0:light-dark(#0b5fbd,#6cb0ff); --s1:light-dark(#c02a3d,#ff8b94); --s2:light-dark(#187a4b,#5fd198); --s3:light-dark(#94600a,#efb84f); --s4:light-dark(#7a3fa8,#cf9cf5);
+  --narrow:"Bahnschrift SemiCondensed",Bahnschrift,"DIN Alternate","Roboto Condensed","Arial Narrow","Segoe UI",sans-serif }
+:root[data-theme=light] { color-scheme:light }
+:root[data-theme=dark] { color-scheme:dark }
+* { box-sizing:border-box }
+body { margin:0; color:var(--ink); background:var(--page); font:15px/1.5 "Segoe UI",system-ui,sans-serif }
+[hidden] { display:none !important }
+h1, h2, h3 { font-family:var(--narrow); font-weight:600; margin:0; line-height:1.2; overflow-wrap:anywhere }
+h1 { font-size:1.5rem }
+h2 { font-size:1.3rem }
+h3 { font-size:1.1rem }
+p { margin:0; max-width:75ch }
+a { color:var(--focus) }
+button, .file, select, input[type=text], input[type=number] { font:inherit; min-height:40px; padding:.3rem .8rem; border:1px solid var(--rule); border-radius:3px; background:var(--paper); color:var(--ink) }
+button, .file, select { cursor:pointer }
+button:hover { border-color:var(--ink) }
+button:disabled { color:var(--dim); border-style:dashed; cursor:not-allowed }
+.act { background:var(--act); border-color:var(--act); color:var(--act-ink) }
+.act:hover { opacity:.86 }
+button[aria-pressed=true] { outline:3px solid var(--focus); outline-offset:1px }
+:focus-visible, .file:focus-within { outline:3px solid var(--focus); outline-offset:1px }
+.row { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center }
+.gap { flex:1 }
+.inline { display:inline-flex; gap:.5rem; align-items:center; flex-wrap:wrap }
+.check { display:flex; gap:.5rem; align-items:center; min-height:40px; cursor:pointer }
+.dim { color:var(--dim) }
+.warn { color:var(--amber-ink) }
+.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+
+#bar { display:flex; flex-wrap:wrap; gap:.6rem 1.2rem; align-items:center; padding:.6rem 1.25rem; background:var(--paper); border-bottom:1px solid var(--rule) }
+#bar .end { margin-left:auto }
+#status { color:var(--dim); flex:1 1 12rem; overflow-wrap:anywhere }
+.file { position:relative; display:inline-flex; align-items:center }
+.file.act { background:var(--act); color:var(--act-ink) }
+.file input { position:absolute; opacity:0; width:1px; height:1px }
+#update { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center; padding:.6rem 1.25rem; background:var(--amber-wash) }
+#update p { flex:1 1 18rem }
+
+#start { max-width:60rem; margin:0 auto; padding:clamp(1.5rem,6vw,5rem) 1.25rem; display:grid; gap:1.3rem }
+#start h2 { font-size:clamp(2rem,5vw,3.4rem); line-height:1.05; max-width:20ch }
+#start p { font-size:1.1rem }
+.lanes { display:flex; gap:clamp(.5rem,2vw,1.4rem); padding:1.6rem 1.2rem; background:#dfe2e0; border:1px solid var(--rule) }
+.lanes i { flex:1; height:13px; border-radius:45%/50%; background:#111; filter:blur(1.6px) }
+
+#work { padding:1rem 1.25rem 3rem; display:grid; gap:1rem; grid-template-columns:minmax(0,1fr) }
+#work > section { background:var(--paper); border:1px solid var(--rule); padding:.9rem 1rem; display:grid; gap:.75rem; grid-template-columns:minmax(0,1fr) }
+.head { display:flex; flex-wrap:wrap; gap:.5rem 1.5rem; align-items:center; justify-content:space-between }
+#tabs button[aria-pressed=true] { outline:0; border-color:var(--ink); box-shadow:inset 0 -3px var(--ink) }
+#stage { overflow:auto; max-height:58vh; min-height:12rem; background:light-dark(#9aa2a6,#0c0e10); border:1px solid var(--rule) }
+#sheet { position:relative; margin:0 auto; cursor:grab }
+#sheet.draw { cursor:crosshair; touch-action:none }
+#photo, #overlay { position:absolute; inset:0; width:100%; height:100%; display:block }
+#overlay { overflow:hidden }
+#overlay .box { fill:transparent; stroke:currentColor; stroke-width:1.5; vector-effect:non-scaling-stroke; cursor:move; touch-action:none }
+#overlay .box:focus { outline:none }
+#overlay .box:focus, #overlay .box.on { stroke-width:3.5; fill:color-mix(in srgb,currentColor 12%,transparent) }
+#overlay .skip { stroke-dasharray:3 4; opacity:.65 }
+#overlay .halo { fill:none; stroke:#fff; stroke-width:3.5; vector-effect:non-scaling-stroke; opacity:.75 }
+#overlay .grip { fill:currentColor; stroke:#fff; stroke-width:1; vector-effect:non-scaling-stroke; cursor:nwse-resize; touch-action:none }
+#overlay .rubber { fill:rgb(10 99 201 / .15); stroke:#0a63c9; stroke-width:2; vector-effect:non-scaling-stroke }
+#overlay text { fill:currentColor; paint-order:stroke; stroke:#fff; font-family:var(--narrow); font-weight:700; pointer-events:none }
+.c0 { color:#0b5fbd } .c1 { color:#c02a3d } .c2 { color:#187a4b } .c3 { color:#94600a } .c4 { color:#7a3fa8 }
+.view input[type=range] { width:9rem }
+
+.scroll { overflow-x:auto }
+#lanes { border-collapse:separate; border-spacing:0; min-width:100% }
+#lanes th, #lanes td { padding:.25rem .3rem; text-align:center; font-weight:400; vertical-align:middle; min-width:6.3rem }
+#lanes th[scope=row], #lanes .corner { position:sticky; left:0; z-index:1; background:var(--paper); text-align:left; width:15.5rem; min-width:15.5rem; max-width:15.5rem; border-right:1px solid var(--rule); padding-right:.7rem }
+#lanes thead button { outline:0; width:100%; font-family:var(--narrow); font-weight:600; font-size:1.05rem }
+#lanes thead button:focus-visible { outline:3px solid var(--focus) }
+#lanes thead button[aria-pressed=false] { color:var(--dim); text-decoration:line-through; border-style:dashed; font-weight:400 }
+#lanes td input { width:100%; min-width:0; padding:.3rem .2rem; text-align:center; font-size:.88rem }
+#lanes td canvas { display:block; width:100%; height:auto; background:#777 }
+#lanes tbody.strip tr:first-child > * { border-top:1px solid var(--rule); padding-top:.7rem }
+#lanes tbody.strip tr:last-child > * { padding-bottom:.7rem }
+#lanes .off { opacity:.35 }
+#lanes .num { font-variant-numeric:tabular-nums; font-family:var(--narrow); font-size:1.02rem }
+#lanes .flag { display:block; font-size:.8rem; line-height:1.25; color:var(--amber-ink) }
+#lanes .strong { font-weight:700; font-size:1.15rem }
+.id { display:grid; grid-template-columns:minmax(0,1fr); gap:.35rem; border-left:6px solid; padding-left:.55rem }
+.id input[type=text] { width:100%; font-weight:600; color:var(--ink) }
+.id label { display:flex; gap:.4rem; align-items:center; justify-content:space-between; color:var(--dim); font-size:.88rem }
+.id select { min-width:0; width:0; flex:1; padding:.2rem .3rem; min-height:34px }
+.id span { white-space:nowrap }
+.id input[type=number] { width:3.7rem; min-height:34px; padding:.2rem .3rem }
+.id button { min-height:34px; justify-self:start; font-size:.88rem }
+.b0 { border-color:var(--s0) } .b1 { border-color:var(--s1) } .b2 { border-color:var(--s2) } .b3 { border-color:var(--s3) } .b4 { border-color:var(--s4) }
+
+#checks { margin:0; padding:.6rem .8rem .6rem 1.9rem; background:var(--amber-wash); color:var(--ink) }
+#checks.fine { background:none; color:var(--dim); list-style:none; padding:0 }
+#charts, #linearCharts { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr)); gap:1.2rem }
+figure { margin:0; display:grid; gap:.4rem; align-content:start; min-width:0 }
+figcaption { font-weight:600 }
+figure canvas { width:100%; max-width:30rem; height:auto }
+figure table { border-collapse:collapse; max-width:30rem }
+figure td, figure th { text-align:right; padding:.2rem .5rem; border-top:1px solid var(--rule); font-variant-numeric:tabular-nums; font-weight:400 }
+figure th { color:var(--dim) }
+figure td:first-child, figure th:first-child { text-align:left; padding-left:0 }
+#linear { display:grid; gap:.5rem; border-top:1px solid var(--rule); padding-top:.8rem }
+textarea { width:100%; font:inherit; color:var(--ink); background:var(--mist); border:1px solid var(--rule); padding:.6rem; margin-top:.5rem }
+summary { cursor:pointer; min-height:32px }
+
+#hint { position:fixed; inset:0; z-index:2; display:grid; place-items:center; background:rgb(21 25 28 / .88); color:#fff; font:600 2rem var(--narrow); pointer-events:none }
+dialog { border:0; padding:1.5rem; max-width:min(46rem,92vw); color:var(--ink); background:var(--paper) }
+dialog::backdrop { background:rgb(0 0 0 / .6) }
+dialog h3 { margin:1rem 0 .3rem }
+dialog ul { margin:0; padding-left:1.2rem }
+dialog form { margin-top:1rem }
+@media (max-width:640px) {
+  #work, #bar { padding-inline:.75rem }
+  #work > section { padding:.75rem }
+  #lanes th[scope=row], #lanes .corner { width:9.5rem; min-width:9.5rem; max-width:9.5rem }
+  .id label { flex-wrap:wrap }
+  .id select { flex:1 1 100% }
+  .id input[type=number] { width:3.2rem }
+  #bar .end { margin-left:0 }
+}
+@media print { #bar, #viewer, button, select { display:none !important } }
+</style>
+</head>
+<body>
+<header id="bar">
+  <h1 data-t="app"></h1>
+  <label class="file act"><span data-t="choose"></span><input type="file" id="files" multiple accept=".tif,.tiff,.gel,.png,.jpg,.jpeg,.webp,.bmp"></label>
+  <p id="status" role="status"></p>
+  <div class="row end">
+    <label class="inline"><span data-t="theme"></span><select id="theme"></select></label>
+    <button type="button" id="clear" data-t="clear"></button>
+    <button type="button" id="help" data-t="help"></button>
+    <button type="button" id="lang"></button>
+  </div>
+</header>
+<div id="update" role="status" hidden>
+  <p id="updateText"></p>
+  <button type="button" id="updateInstall" class="act" data-t="updateInstall"></button>
+  <button type="button" id="updateLater" data-t="updateLater"></button>
+</div>
+<main>
+  <section id="start">
+    <div class="lanes" aria-hidden="true"></div>
+    <h2 data-t="startTitle"></h2>
+    <p data-t="startText"></p>
+    <div class="row"><button type="button" id="example" class="act" data-t="example"></button><span class="dim" data-t="privacy"></span></div>
+  </section>
+  <div id="work" hidden>
+    <section id="viewer" aria-labelledby="viewerTitle">
+      <h2 id="viewerTitle" class="sr" data-t="viewerTitle"></h2>
+      <div id="tabs" class="row"></div>
+      <div class="row tools">
+        <button type="button" id="addBand" class="act" aria-pressed="false" data-t="addBand"></button>
+        <button type="button" id="addTotal" aria-pressed="false" data-t="addTotal"></button>
+        <span class="gap"></span>
+        <button type="button" id="zoomOut">−</button><button type="button" id="zoomFit" data-t="zoomFit"></button><button type="button" id="zoomIn">+</button>
+      </div>
+      <p id="tip" class="dim"></p>
+      <div id="stage" tabindex="-1"><div id="sheet"><canvas id="photo"></canvas><svg id="overlay" xmlns="http://www.w3.org/2000/svg"></svg></div></div>
+      <div class="row view">
+        <label class="inline"><span data-t="black"></span><input type="range" id="black" min="0" max="1000"></label>
+        <label class="inline"><span data-t="white"></span><input type="range" id="white" min="0" max="1000"></label>
+        <span class="dim" data-t="viewOnly"></span>
+        <span class="gap"></span>
+        <label class="inline"><span data-t="polarity"></span><select id="polarity"></select></label>
+        <label class="inline"><span data-t="scale"></span><select id="scale"></select></label>
+      </div>
+      <p id="imageNote" class="warn"></p>
+    </section>
+    <section id="bench" hidden aria-labelledby="benchTitle">
+      <div class="head"><h2 id="benchTitle" data-t="benchTitle"></h2>
+        <label class="inline"><span data-t="laneCount"></span><input type="number" id="laneCount" min="1" max="60"></label></div>
+      <div class="scroll" id="lanesScroll"><table id="lanes"></table></div>
+      <p class="dim" data-t="benchHint"></p>
+    </section>
+    <section id="results" hidden aria-labelledby="resultsTitle">
+      <div class="head"><h2 id="resultsTitle" data-t="resultsTitle"></h2>
+        <div class="row">
+          <label class="inline"><span data-t="reference"></span><select id="reference"></select></label>
+          <label class="inline"><span data-t="base"></span><select id="base"></select></label>
+        </div></div>
+      <ul id="checks"></ul>
+      <div id="charts"></div>
+      <p id="lanesNote" class="dim" data-t="lanesNote"></p>
+      <div id="linear" hidden><h3 data-t="linearTitle"></h3><p class="dim" data-t="linearText"></p><div id="linearCharts"></div></div>
+      <div class="row"><button type="button" id="save" class="act" data-t="save"></button><button type="button" id="savePicture" data-t="savePicture"></button><button type="button" id="saveChart" data-t="saveChart"></button></div>
+      <details><summary id="methodName" data-t="methodTitle"></summary><textarea id="method" aria-labelledby="methodName" readonly rows="6"></textarea></details>
+    </section>
+  </div>
+</main>
+<span id="probe" hidden></span>
+<div id="hint" hidden data-t="release"></div>
+<dialog id="about" aria-labelledby="aboutTitle">
+  <h2 id="aboutTitle" data-t="help"></h2>
+  <h3 data-t="limitsTitle"></h3><ul id="limits"></ul>
+  <h3 data-t="sourcesTitle"></h3><ul id="sources"></ul>
+  <h3 data-t="networkTitle"></h3><p id="network"></p>
+  <div id="updates">
+    <h3 data-t="updateTitle"></h3>
+    <label class="check"><input type="checkbox" id="updateAuto"><span data-t="updateAuto"></span></label>
+    <div class="row"><button type="button" id="updateCheck" data-t="updateCheck"></button><a id="updatePage" target="_blank" rel="noreferrer" data-t="updatePage"></a></div>
+    <p id="updateState" role="status"></p>
+  </div>
+  <form method="dialog"><button class="act" data-t="close"></button></form>
+</dialog>
+<script>
+'use strict';
+// Everything that differs per tool and is needed in more than one place.
+const TOOL = {
+  id: 'western-blot-measurer',          // name of the repository; also the prefix for everything stored in the browser
+  version: '1.1.0',      // the release gets the same number, with a v in front
+  file: 'Western-Blot-Measurer.html',      // the finished program in dist/
+  connect: [],  // addresses the tool gets data from; if empty, the browser blocks all internet once a file is open
+};
+if (typeof module !== 'undefined') module.exports = TOOL;
+</script>
+<script>
+'use strict';
+// Texts of the shared parts. The texts of the tool itself are in text.js; a text there with the same name wins.
+globalThis.KIT_TEXT = {
+  nl: {
+    other: 'English', help: 'Uitleg', close: 'Sluiten', clear: 'Leegmaken', release: 'Laat los om te openen', limitsTitle: 'Waar je op moet letten',
+    theme: 'Weergave', theme_system: 'Zoals het apparaat', theme_light: 'Licht', theme_dark: 'Donker',
+    networkTitle: 'Internet', networkSealed: 'Je bestanden blijven op je eigen computer. Zodra je een bestand opent, blokkeert de browser elke verbinding, tot je op Leegmaken klikt.',
+    networkOther: 'Het programma haalt gegevens op bij: {hosts}.', networkUpdates: 'Het gedownloade programma kijkt hoogstens één keer per dag bij GitHub of er een nieuwe versie is.', versionNow: 'Dit is versie {v}.',
+    feedbackTitle: 'Feedback', feedbackOpen: 'Feedback geven op GitHub', feedbackText: 'Opent een bericht op GitHub met alleen de naam en versie van dit programma, je browser en de taal al ingevuld. Je leest het na en verstuurt het zelf. Daarvoor heb je een GitHub-account nodig, en iedereen kan het bericht lezen.',
+    feedbackWhat: '**Wat gaat er mis, of wat mis je?**', feedbackBefore: '**Wat deed je vlak daarvoor?**', feedbackPublic: '_Iedereen kan dit lezen. Zet er geen zaakgegevens, namen of eigen bestanden in._',
+    feedbackLang: 'Nederlands', feedbackFile: 'geopend als bestand', feedbackWeb: 'geopend op een website',
+    progressOpen: 'Naar mijn voortgang', progressText: 'zet deze totalen op één pagina met die van de andere oefentools. Ze blijven in je browser.',
+    updateNew: 'Versie {v} staat klaar; je gebruikt {now}. Klik op Bijwerken en kies dit programmabestand om het te vervangen.',
+    updateInstall: 'Bijwerken', updateLater: 'Later', updateTitle: 'Updates', updateCheck: 'Zoek nu', updateAuto: 'Elke dag automatisch naar updates zoeken', updatePage: 'Alle versies op GitHub',
+    updateBusy: 'Bezig met zoeken.', updateNone: 'Je hebt de nieuwste versie.', updateFail: 'Zoeken lukte niet. Controleer je internetverbinding of probeer het later opnieuw.',
+    updateSealed: 'Er is een bestand open, dus internet is geblokkeerd. Klik eerst op Leegmaken.',
+    updateSaved: 'Versie {v} staat bij je downloads. Open dat bestand; het oude kun je weggooien.', updateWriteFail: 'Vervangen lukte niet. Download versie {v} via Uitleg, Alle versies op GitHub.',
+    updateDone: 'Bijgewerkt naar versie {v}.', updateElsewhere: 'Versie {v} is opgeslagen, maar dit is nog het oude bestand. Open het nieuwe.',
+  },
+  en: {
+    other: 'Nederlands', help: 'Help', close: 'Close', clear: 'Clear', release: 'Release to open', limitsTitle: 'Keep in mind',
+    theme: 'Appearance', theme_system: 'Same as device', theme_light: 'Light', theme_dark: 'Dark',
+    networkTitle: 'Internet', networkSealed: 'Your files stay on your own computer. As soon as you open a file, the browser blocks every connection, until you click Clear.',
+    networkOther: 'The program gets data from: {hosts}.', networkUpdates: 'The downloaded program asks GitHub at most once a day whether there is a new version.', versionNow: 'This is version {v}.',
+    feedbackTitle: 'Feedback', feedbackOpen: 'Give feedback on GitHub', feedbackText: 'Opens a message on GitHub with only the name and version of this program, your browser and the language filled in. You read it and send it yourself. You need a GitHub account for that, and everyone can read the message.',
+    feedbackWhat: '**What goes wrong, or what is missing?**', feedbackBefore: '**What did you do just before that?**', feedbackPublic: '_Everyone can read this. Do not include case data, names or your own files._',
+    feedbackLang: 'English', feedbackFile: 'opened as a file', feedbackWeb: 'opened on a website',
+    progressOpen: 'To my progress', progressText: 'puts these totals on one page with those of the other practice tools. They stay in your browser.',
+    updateNew: 'Version {v} is ready; you are using {now}. Click Update and choose this program file to replace it.',
+    updateInstall: 'Update', updateLater: 'Later', updateTitle: 'Updates', updateCheck: 'Check now', updateAuto: 'Check for updates automatically every day', updatePage: 'All versions on GitHub',
+    updateBusy: 'Checking.', updateNone: 'You have the latest version.', updateFail: 'Checking failed. Check your internet connection or try again later.',
+    updateSealed: 'A file is open, so internet is blocked. Click Clear first.',
+    updateSaved: 'Version {v} is in your downloads. Open that file; you can delete the old one.', updateWriteFail: 'Replacing failed. Download version {v} through Help, All versions on GitHub.',
+    updateDone: 'Updated to version {v}.', updateElsewhere: 'Version {v} is saved, but this is still the old file. Open the new one.',
+  },
+};
+</script>
+<script>
+'use strict';
+// Shared by all tools made from the starter kit: files, tables, language, theme, storage and updates.
+// Keep changes for one tool in app.js, so that this file stays the same everywhere.
+
+// ---------- without a screen (also used by test.js) ----------
+const Kit = {
+  // Reads comma, semicolon or tab separated text, with quotes, into rows of cells.
+  parseCsv(text) {
+    text = text.replace(/^\uFEFF/, '');
+    const first = text.split(/\r?\n/, 1)[0].replace(/"[^"]*"/g, '');
+    const sep = [';', '\t', ','].map((s) => [first.split(s).length, s]).sort((a, b) => b[0] - a[0])[0][1];
+    const rows = [];
+    let row = [], cell = '', quoted = false;
+    const endRow = () => { row.push(cell); if (row.length > 1 || row[0].trim()) rows.push(row); row = []; cell = ''; };
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (quoted) {
+        if (c !== '"') cell += c;
+        else if (text[i + 1] === '"') { cell += '"'; i++; } else quoted = false;
+      } else if (c === '"' && cell === '') quoted = true;
+      else if (c === sep) { row.push(cell); cell = ''; }
+      else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; endRow(); }
+      else cell += c;
+    }
+    if (cell || row.length) endRow();
+    return rows;
+  },
+  // Dutch Excel expects a semicolon and a decimal comma. Text that Excel would run as a formula gets an apostrophe.
+  toCsv(rows, lang) {
+    const nl = lang === 'nl', sep = nl ? ';' : ',';
+    const cell = (v) => {
+      if (typeof v === 'number') return nl ? String(v).replace('.', ',') : String(v);
+      let s = String(v ?? '');
+      if (/^[=+\-@\t\r]/.test(s) && Kit.number(s) === null) s = `'${s}`;
+      return /[";,\t\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
+    };
+    return '\uFEFF' + rows.map((r) => r.map(cell).join(sep)).join('\r\n') + '\r\n';
+  },
+  // '1.234,5', '1,234.5', '12,4' and '1e-3' become numbers; anything else becomes null.
+  // One separator is read as the decimal sign, so '1.234' is 1.234.
+  number(s) {
+    s = String(s).trim().replace(/[\s\u00a0\u202f]/g, '');
+    if (/^[+-]?\d{1,3}(\.\d{3})+,\d+$/.test(s) || /^[+-]?\d{1,3}(\.\d{3}){2,}$/.test(s)) s = s.replaceAll('.', '').replace(',', '.');
+    else if (/^[+-]?\d{1,3}(,\d{3})+\.\d+$/.test(s) || /^[+-]?\d{1,3}(,\d{3}){2,}$/.test(s)) s = s.replaceAll(',', '');
+    else s = s.replace(',', '.');
+    return /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(s) ? Number(s) : null;
+  },
+  isNewer(a, b) { // is version a newer than version b?
+    const [x, y] = [a, b].map((v) => v.split('.').map(Number));
+    const i = x.findIndex((n, k) => n !== y[k]);
+    return i >= 0 && x[i] > y[i];
+  },
+};
+globalThis.Kit = Kit;
+
+if (typeof document !== 'undefined') {
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+
+  // ---------- storage ----------
+  // All tools on svgbml.github.io share one storage, so every key starts with the name of the tool.
+  const recall = (key, fallback = null) => { try { return JSON.parse(localStorage.getItem(`${TOOL.id}:${key}`)) ?? fallback; } catch { return fallback; } };
+  const remember = (key, value) => { try { localStorage.setItem(`${TOOL.id}:${key}`, JSON.stringify(value)); return true; } catch { return false; } };
+
+  // ---------- language and theme ----------
+  let lang = recall('lang') || (navigator.language.startsWith('nl') ? 'nl' : 'en');
+  const all = (key) => TEXT[lang][key] ?? KIT_TEXT[lang][key];
+  const t = (key, vars = {}) => all(key).replace(/\{(\w+)\}/g, (_, k) => vars[k]);
+  const num = (n, digits = 2) => (n === null ? '' : n.toLocaleString(lang === 'nl' ? 'nl-NL' : 'en-GB', { maximumFractionDigits: digits }));
+  const themes = ['system', 'light', 'dark'];
+  let theme = recall('theme', 'system');
+  function setTheme() {
+    if (theme === 'system') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = theme;
+    $('theme').value = theme;
+  }
+  function renderText() {
+    document.documentElement.lang = lang;
+    document.title = t('app');
+    document.querySelectorAll('[data-t]').forEach((e) => { e.textContent = t(e.dataset.t); });
+    $('lang').textContent = t('other');
+    $('lang').lang = lang === 'nl' ? 'en' : 'nl';
+    $('limits').replaceChildren(...all('limits').map((x) => el('li', {}, x)));
+    $('network').textContent = [TOOL.connect.length ? t('networkOther', { hosts: TOOL.connect.map((u) => new URL(u).host).join(', ') }) : t('networkSealed'), t('networkUpdates'), t('versionNow', { v: TOOL.version })].join(' ');
+    $('theme').replaceChildren(...themes.map((x) => el('option', { value: x }, t('theme_' + x))));
+    setTheme();
+    renderFeedback();
+    renderUpdate();
+    render(); // in app.js
+  }
+
+  // ---------- files ----------
+  function download(name, content, type = 'text/csv') {
+    const a = el('a', { href: URL.createObjectURL(new Blob([content], { type })), download: name });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
+  // UTF-8, or the older Windows encoding that Excel and many instruments still write.
+  async function readText(file) {
+    const bytes = await file.arrayBuffer();
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return new TextDecoder('windows-1252').decode(bytes); }
+  }
+  // Calls open(files) for the file button and for files dropped anywhere in the window.
+  function onFiles(open) {
+    let depth = 0;
+    const hint = (on) => { $('hint').hidden = !on; };
+    const hasFiles = (e) => e.dataTransfer?.types.includes('Files');
+    $('files').onchange = async (e) => { const list = [...e.target.files]; e.target.value = ''; if (list.length) { seal(); await open(list); } };
+    addEventListener('dragenter', (e) => { if (!hasFiles(e)) return; e.preventDefault(); depth++; hint(true); });
+    addEventListener('dragleave', () => { if (--depth <= 0) { depth = 0; hint(false); } });
+    addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault(); });
+    addEventListener('drop', async (e) => { if (!hasFiles(e)) return; e.preventDefault(); depth = 0; hint(false); const list = [...e.dataTransfer.files]; if (list.length) { seal(); await open(list); } });
+  }
+
+  // ---------- feedback ----------
+  // Fills in a new issue on GitHub. The person sees it there and sends it. Nothing from the person's files, answers or
+  // screen may go in here: only the name and version of the tool, the browser and the language.
+  function browserName(ua = navigator.userAgent) {
+    const [, name, v] = [['Edge', /Edg\w*\/(\d+)/], ['Opera', /OPR\/(\d+)/], ['Firefox', /(?:Firefox|FxiOS)\/(\d+)/], ['Chrome', /(?:Chrome|CriOS)\/(\d+)/], ['Safari', /Version\/(\d+).*Safari/]]
+      .map(([n, re]) => [re.test(ua), n, ua.match(re)?.[1]]).find(([ok]) => ok) ?? [];
+    const on = [['Android', /Android/], ['iPhone/iPad', /iPhone|iPad/], ['Windows', /Windows/], ['macOS', /Macintosh/], ['Linux', /Linux|CrOS/]].find(([, re]) => re.test(ua))?.[0];
+    return [name ? `${name} ${v}` : '?', on].filter(Boolean).join(', ');
+  }
+  function feedbackUrl() {
+    const facts = [`${TOOL.id} ${TOOL.version}`, browserName(), t('feedbackLang'), t(location.protocol === 'file:' ? 'feedbackFile' : 'feedbackWeb')];
+    const body = `${t('feedbackWhat')}\n\n\n\n${t('feedbackBefore')}\n\n\n\n${t('feedbackPublic')}\n\n---\n${facts.join('\n')}\n`;
+    return `https://github.com/svgbml/${TOOL.id}/issues/new?body=${encodeURIComponent(body)}`;
+  }
+  const feedbackBox = el('div', { id: 'feedback' }); // the kit makes this itself, so index.html needs nothing for it
+  function renderFeedback() {
+    feedbackBox.replaceChildren(el('h3', {}, t('feedbackTitle')), el('p', {}, t('feedbackText')),
+      el('p', {}, el('a', { href: feedbackUrl(), target: '_blank', rel: 'noreferrer' }, t('feedbackOpen'))));
+    if (!feedbackBox.isConnected) $('updates').before(feedbackBox);
+  }
+
+  // ---------- progress of practice tools ----------
+  // Puts a link after an element that opens the page with the results of all practice tools.
+  // parts: [[name nl, name en, right, total], ...] in whole numbers, counted since the results were last cleared.
+  // points: the numbers are points instead of questions. Call it each time the results are drawn; without results it hides.
+  // Leave out a total whose parts are in the list too, or answers count twice. The part after # is not sent to a server.
+  const bothNames = (key) => [TEXT.nl[key], TEXT.en[key]];
+  const progressBox = el('p', { id: 'progressLink' });
+  function showProgress(after, parts, points = false) {
+    const p = parts.filter((x) => x[3] > 0);
+    const code = btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify({ v: 1, t: TOOL.id, k: points ? 'p' : 'n', p }))));
+    const href = `https://svgbml.github.io/#voortgang=${code.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`;
+    progressBox.replaceChildren(el('a', { href, target: '_blank', rel: 'noreferrer' }, t('progressOpen')), ` ${t('progressText')}`);
+    progressBox.hidden = !p.length;
+    if (!progressBox.isConnected) after.after(progressBox);
+  }
+
+  // ---------- updates ----------
+  // The release workflow puts the newest program and latest.json on the branch "program".
+  // Only for the downloaded file: a page on the web is always the newest version.
+  const canUpdate = location.protocol === 'file:';
+  const source = `https://raw.githubusercontent.com/svgbml/${TOOL.id}/program/`;
+  const releases = `https://github.com/svgbml/${TOOL.id}/releases/latest`;
+  let updateState = null, newest = null, later = false, sealed = false; // newest: { version, bytes }, downloaded and checked
+  const get = async (name) => {
+    const r = await fetch(source + name, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(20000) });
+    if (!r.ok) throw new Error(r.status);
+    return r;
+  };
+  function renderUpdate() {
+    const vars = { v: newest?.version, now: TOOL.version };
+    $('update').hidden = !newest || later;
+    $('updateText').textContent = newest ? t(updateState === 'updateSaved' || updateState === 'updateWriteFail' ? updateState : 'updateNew', vars) : '';
+    $('updates').hidden = !canUpdate;
+    $('updateAuto').checked = recall('auto', true);
+    $('updateCheck').disabled = sealed || updateState === 'updateBusy';
+    $('updatePage').href = releases;
+    $('updateState').textContent = sealed && !newest ? t('updateSealed') : updateState ? t(updateState, vars) : '';
+  }
+  async function checkUpdate() {
+    updateState = 'updateBusy';
+    renderUpdate();
+    try {
+      const { version, sha256 } = await (await get('latest.json')).json();
+      if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('version');
+      remember('newest', version);
+      if (Kit.isNewer(version, TOOL.version)) {
+        const bytes = await (await get(`v${version}.html`)).arrayBuffer();
+        const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
+        if (hash !== sha256) throw new Error('incomplete download');
+        newest = { version, bytes };
+        later = false;
+        updateState = 'updateNew';
+      } else updateState = 'updateNone';
+    } catch { updateState = 'updateFail'; } // offline, no release yet, or an incomplete download
+    remember('checked', Date.now());
+    renderUpdate();
+  }
+  // Chrome and Edge can replace the program itself; other browsers save the new file as a download.
+  async function installUpdate() {
+    const { version, bytes } = newest;
+    if (!globalThis.showSaveFilePicker) {
+      download(TOOL.file, bytes, 'text/html');
+      updateState = 'updateSaved';
+      return renderUpdate();
+    }
+    try {
+      const own = decodeURIComponent(location.pathname.split('/').pop()) || TOOL.file;
+      const handle = await showSaveFilePicker({ id: 'program', startIn: 'downloads', suggestedName: own, types: [{ accept: { 'text/html': ['.html'] } }] });
+      const out = await handle.createWritable();
+      await out.write(bytes);
+      await out.close();
+      remember('installed', version);
+      location.reload(); // the same file, now with the new version in it
+    } catch (e) {
+      if (e.name === 'AbortError') return; // the person closed the window
+      updateState = 'updateWriteFail';
+      renderUpdate();
+    }
+  }
+  // After this the browser refuses every connection until the page is loaded again.
+  // onFiles calls it; call it yourself when private data comes in another way, such as typing or pasting.
+  function seal() {
+    if (sealed || TOOL.connect.length) return;
+    sealed = true;
+    document.head.append(el('meta', { httpEquiv: 'Content-Security-Policy', content: "connect-src 'none'" }));
+    renderUpdate();
+  }
+
+  // ---------- start ----------
+  // app.js calls this once, after it has defined render().
+  function start() {
+    $('lang').onclick = () => { lang = lang === 'nl' ? 'en' : 'nl'; remember('lang', lang); renderText(); };
+    $('theme').onchange = () => { theme = $('theme').value; remember('theme', theme); setTheme(); };
+    $('help').onclick = () => $('about').showModal();
+    $('clear').onclick = () => location.reload(); // empties everything and allows the update check again
+    $('updateCheck').onclick = checkUpdate;
+    $('updateInstall').onclick = installUpdate;
+    $('updateLater').onclick = () => { later = true; renderUpdate(); };
+    $('updateAuto').onchange = () => remember('auto', $('updateAuto').checked);
+    renderText();
+    const installed = recall('installed'); // set just before the restart after an update
+    if (installed) {
+      remember('installed', null);
+      $('status').textContent = installed === TOOL.version ? t('updateDone', { v: installed }) : t('updateElsewhere', { v: installed });
+      if (installed !== TOOL.version) return;
+    }
+    const known = recall('newest') || TOOL.version;
+    if (canUpdate && recall('auto', true) && (Date.now() - recall('checked', 0) > 864e5 || Kit.isNewer(known, TOOL.version))) checkUpdate();
+  }
+  Object.assign(globalThis, { $, el, recall, remember, t, num, download, readText, onFiles, seal, start, showProgress, bothNames });
+  Object.defineProperty(globalThis, 'lang', { get: () => lang });
+}
+</script>
+<script>
+'use strict';
+// Reads and writes TIFF, the format most microscope software exports and browsers cannot open.
+// Follows the TIFF 6.0 specification, plus the ways ImageJ and OME store the pixel size.
+const Tiff = {
+  isTiff: (b) => b.length > 8 && ((b[0] === 0x49 && b[1] === 0x49 && b[2] === 42 && b[3] === 0) || (b[0] === 0x4d && b[1] === 0x4d && b[2] === 0 && b[3] === 42)),
+  isBigTiff: (b) => b.length > 8 && ((b[0] === 0x49 && b[1] === 0x49 && b[2] === 43) || (b[0] === 0x4d && b[1] === 0x4d && b[3] === 43)),
+
+  // Returns { layers, scale }. A layer is one picture in the file: a page, or one sample of a page with loose channels.
+  open(buffer) {
+    const v = new DataView(buffer), bytes = new Uint8Array(buffer);
+    if (Tiff.isBigTiff(bytes)) throw new TiffError('bigtiff');
+    if (!Tiff.isTiff(bytes)) throw new TiffError('broken');
+    const le = bytes[0] === 0x49, ifds = [], seen = new Set();
+    try {
+      for (let at = v.getUint32(4, le); at && !seen.has(at) && ifds.length < 5000;) {
+        seen.add(at);
+        const n = v.getUint16(at, le), tags = {};
+        for (let i = 0; i < n; i++) {
+          const p = at + 2 + i * 12, type = v.getUint16(p + 2, le), count = v.getUint32(p + 4, le);
+          const size = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8, 11: 4, 12: 8, 13: 4 }[type];
+          if (!size) continue;
+          const from = size * count <= 4 ? p + 8 : v.getUint32(p + 8, le);
+          if (from + size * count > buffer.byteLength) continue; // a damaged tag; a needed one is reported in read()
+          tags[v.getUint16(p, le)] = { type, count, from };
+        }
+        ifds.push(tags);
+        at = v.getUint32(at + 2 + n * 12, le);
+      }
+    } catch { if (!ifds.length) throw new TiffError('broken'); }
+    const file = { v, bytes, le };
+    const pages = ifds.filter((d) => !(Tiff.tag(file, d, 254, [0])[0] & 5)); // skip thumbnails and masks
+    if (!pages.length) throw new TiffError('broken');
+    const layers = pages.flatMap((d) => {
+      const spp = Tiff.tag(file, d, 277, [1])[0], photo = Tiff.tag(file, d, 262, [1])[0];
+      return photo <= 1 && spp > 1 && !d[338] ? Array.from({ length: spp }, (_, sample) => ({ d, sample })) : [{ d, sample: 0 }];
+    });
+    return { file, layers, scale: Tiff.scale(file, pages[0]) };
+  },
+
+  tag({ v, le }, d, id, fallback) {
+    const e = d[id];
+    if (!e) return fallback;
+    const { type, count, from } = e, out = [];
+    for (let i = 0; i < count; i++) {
+      if (type === 3) out.push(v.getUint16(from + i * 2, le));
+      else if (type === 4 || type === 13) out.push(v.getUint32(from + i * 4, le));
+      else if (type === 5) out.push(v.getUint32(from + i * 8, le) / v.getUint32(from + i * 8 + 4, le));
+      else out.push(v.getUint8(from + i));
+    }
+    return out;
+  },
+  text({ bytes }, d, id) {
+    const e = d[id];
+    if (!e) return '';
+    const raw = bytes.subarray(e.from, e.from + e.count);
+    let s;
+    try { s = new TextDecoder('utf-8', { fatal: true }).decode(raw); } catch { s = new TextDecoder('windows-1252').decode(raw); }
+    return s.replace(/\0+$/, '');
+  },
+
+  // Micrometres per pixel, and where that number came from. Null if the file does not say.
+  scale(file, d) {
+    const text = Tiff.text(file, d, 270), [x] = Tiff.tag(file, d, 282, [0]), [y] = Tiff.tag(file, d, 283, [x]), unit = Tiff.tag(file, d, 296, [2])[0];
+    const same = (a, b) => Math.abs(a - b) <= 0.005 * a;
+    const ok = (um, from) => (um > 0 && Number.isFinite(um) ? { um, from } : null);
+    if (/<OME[\s>]/.test(text)) {
+      const pixels = text.match(/<(?:\w+:)?Pixels\b[^>]*>/)?.[0] ?? '';
+      const at = (k) => pixels.match(new RegExp(`\\b${k}\\s*=\\s*["']([^"']*)["']`))?.[1];
+      const size = (k) => Number(at(k)) * (Tiff.micrometres(at(k + 'Unit') ?? 'µm') ?? NaN);
+      const [sx, sy] = [size('PhysicalSizeX'), size('PhysicalSizeY')];
+      return at('PhysicalSizeX') && (at('PhysicalSizeY') === undefined || same(sx, sy)) ? ok(sx, 'ome') : null;
+    }
+    if (/^ImageJ=/.test(text)) {
+      const u = Tiff.micrometres(text.match(/^unit=(.*)$/m)?.[1] ?? '');
+      return u && x && same(x, y) ? ok(u / x, 'imagej') : null;
+    }
+    // Without a known program, the resolution is usually a printing setting such as 72 or 300 dpi.
+    // Above 2540 dpi (10 µm per pixel) it can hardly be that, so then it is offered, with the request to check it.
+    const um = unit === 3 ? 1e4 / x : unit === 2 ? 25400 / x : NaN;
+    return um < 10 && same(x, y) ? ok(um, 'resolution') : null;
+  },
+  micrometres(unit) {
+    const u = unit.trim().replace(/\\u00[bB]5/g, 'µ').replace(/&#(?:181|x0*b5|956|x0*3bc);/gi, 'µ').replace(/μ/g, 'µ').toLowerCase();
+    return { µm: 1, um: 1, micron: 1, microns: 1, micrometer: 1, micrometre: 1, nm: 1e-3, nanometer: 1e-3, mm: 1e3, millimeter: 1e3, cm: 1e4, m: 1e6, inch: 25400, in: 25400, å: 1e-4 }[u] ?? null;
+  },
+
+  // Returns { w, h, channels: 1 or 3, data, bits, float }. White is always the highest number.
+  async read({ file, layers }, index) {
+    const { d, sample } = layers[index], tag = (id, f) => Tiff.tag(file, d, id, f), { le } = file;
+    const [w] = tag(256, [0]), [h] = tag(257, [0]), bitsAll = tag(258, [1]), bits = bitsAll[0], compression = tag(259, [1])[0], photo = tag(262, [1])[0];
+    const spp = tag(277, [1])[0], planar = tag(284, [1])[0] === 2, predictor = tag(317, [1])[0], format = tag(339, [1])[0];
+    if (!w || !h) throw new TiffError('broken');
+    if (![1, 5, 8, 32773, 32946].includes(compression)) throw new TiffError('compression');
+    if (![0, 1, 2, 3].includes(photo) || (photo === 2 && spp < 3) || bitsAll.some((b) => b !== bits) || (format === 2)) throw new TiffError('kind');
+    const float = format === 3;
+    if (!(float ? bits === 32 : bits === 8 || bits === 16 || bits === 32) || (photo === 3 && bits > 16)) throw new TiffError('bits');
+    if (![1, 2].includes(predictor) || (predictor === 2 && float) || (predictor === 2 && bits === 32)) throw new TiffError('compression');
+    if (w > 16384 || h > 16384 || w * h > 2e8) throw new TiffError('large');
+
+    const tiled = !!d[322], tw = tiled ? tag(322)[0] : w, th = tiled ? tag(323)[0] : Math.min(tag(278, [h])[0], h);
+    const starts = tag(tiled ? 324 : 273), counts = tag(tiled ? 325 : 279, null);
+    if (!starts || !tw || !th) throw new TiffError('broken');
+    const across = Math.ceil(w / tw), down = Math.ceil(h / th), each = planar ? 1 : spp, B = bits / 8;
+    const channels = photo === 2 ? 3 : 1, picks = channels === 3 ? [0, 1, 2] : [sample];
+    const Type = float ? Float32Array : bits === 8 ? Uint8Array : bits === 16 ? Uint16Array : Uint32Array;
+    const data = new Type(w * h * channels);
+    for (let plane = 0; plane < (planar ? spp : 1); plane++) {
+      if (planar && !picks.includes(plane)) continue;
+      for (let k = 0; k < across * down; k++) {
+        const i = plane * across * down + k, x0 = (k % across) * tw, y0 = Math.floor(k / across) * th;
+        const rows = tiled ? th : Math.min(th, h - y0), rowBytes = tw * each * B, need = rows * rowBytes;
+        const size = counts ? counts[i] : need;
+        if (starts[i] === undefined || starts[i] + (compression === 1 ? Math.max(size, need) : 0) > file.bytes.length) throw new TiffError('broken');
+        let raw = file.bytes.subarray(starts[i], starts[i] + size);
+        if (compression === 1) raw = file.bytes.subarray(starts[i], starts[i] + need);
+        else if (compression === 5) raw = Tiff.lzw(raw, need);
+        else if (compression === 32773) raw = Tiff.packBits(raw, need);
+        else raw = await Tiff.inflate(raw, need);
+        const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+        const at = float ? (p) => view.getFloat32(p, le) : bits === 8 ? (p) => raw[p] : bits === 16 ? (p) => view.getUint16(p, le) : (p) => view.getUint32(p, le);
+        const row = new Type(tw * each), mask = 2 ** bits - 1;
+        for (let y = 0; y < rows && y0 + y < h; y++) {
+          for (let n = 0; n < row.length; n++) row[n] = at(y * rowBytes + n * B);
+          if (predictor === 2) for (let n = each; n < row.length; n++) row[n] = (row[n] + row[n - each]) & mask;
+          for (let x = 0; x < tw && x0 + x < w; x++) {
+            const to = ((y0 + y) * w + x0 + x) * channels;
+            if (planar) data[to + (channels === 3 ? plane : 0)] = row[x];
+            else for (let c = 0; c < channels; c++) data[to + c] = row[x * each + picks[c]];
+          }
+        }
+      }
+    }
+    if (photo === 3) return Tiff.palette(data, w, h, tag(320, []));
+    if (photo === 0) { const top = float ? data.reduce((a, b) => Math.max(a, b), -Infinity) : 2 ** bits - 1; for (let i = 0; i < data.length; i++) data[i] = top - data[i]; }
+    return { w, h, channels, data, bits, float };
+  },
+  palette(index, w, h, map) {
+    const n = map.length / 3, data = new Uint8Array(w * h * 3);
+    if (!n) throw new TiffError('broken');
+    // Some programs store the colours as 0 to 255 instead of 0 to 65535.
+    const shift = map.some((x) => x > 255) ? 8 : 0;
+    for (let i = 0; i < index.length; i++) for (let c = 0; c < 3; c++) data[i * 3 + c] = map[index[i] + c * n] >> shift;
+    return { w, h, channels: 3, data, bits: 8, float: false };
+  },
+
+  async inflate(raw, need) {
+    const out = new Uint8Array(need);
+    let at = 0;
+    try {
+      const reader = new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate')).getReader();
+      for (let r; at < need && !(r = await reader.read()).done;) { const part = r.value.subarray(0, need - at); out.set(part, at); at += part.length; }
+      reader.cancel().catch(() => {});
+    } catch { /* bytes after the picture data give an error too; only a shortage is a problem */ }
+    if (at < need) throw new TiffError('broken');
+    return out;
+  },
+  packBits(raw, need) {
+    const out = new Uint8Array(need);
+    let at = 0;
+    for (let i = 0; i < raw.length && at < need;) {
+      const n = (raw[i++] << 24) >> 24;
+      if (n >= 0) { out.set(raw.subarray(i, i + Math.min(n + 1, need - at)), at); i += n + 1; at += n + 1; }
+      else if (n !== -128) { out.fill(raw[i++], at, Math.min(at + 1 - n, need)); at += 1 - n; }
+    }
+    if (at < need) throw new TiffError('broken');
+    return out;
+  },
+  lzw(raw, need) {
+    const out = new Uint8Array(need), prefix = new Uint16Array(4097), last = new Uint8Array(4097), length = new Uint16Array(4097);
+    for (let i = 0; i < 256; i++) { last[i] = i; length[i] = 1; }
+    let at = 0, next = 258, width = 9, old = -1, bits = 0, have = 0;
+    const write = (code) => { // writes the bytes of a code and returns the first one
+      const n = length[code];
+      let c = code;
+      for (let i = n - 1; i >= 0; i--) { if (at + i < need) out[at + i] = last[c]; if (i) c = prefix[c]; }
+      at += n;
+      return last[c];
+    };
+    for (let i = 0; at < need;) {
+      while (have < width && i < raw.length) { bits = ((bits << 8) | raw[i++]) & 0xffffff; have += 8; }
+      if (have < width) break;
+      const code = (bits >> (have - width)) & ((1 << width) - 1);
+      have -= width;
+      if (code === 257) break;
+      if (code === 256) { next = 258; width = 9; old = -1; continue; }
+      if (old < 0) { if (code > 255) throw new TiffError('broken'); write(code); }
+      else {
+        if (code > next || next > 4096) throw new TiffError('broken');
+        prefix[next] = old;
+        length[next] = length[old] + 1;
+        if (code < next) last[next] = write(code);
+        else { let c = old; while (length[c] > 1) c = prefix[c]; last[next] = last[c]; write(code); }
+        next++;
+      }
+      old = code;
+      width = next >= 2047 ? 12 : next >= 1023 ? 11 : next >= 511 ? 10 : 9;
+    }
+    if (at < need) throw new TiffError('broken');
+    return out;
+  },
+
+  // An uncompressed RGB file with its resolution, from RGBA pixels.
+  write(rgba, w, h, dpi) {
+    const head = 8 + 2 + 12 * 12 + 4 + 6 + 16, size = w * h * 3, buffer = new ArrayBuffer(head + size), v = new DataView(buffer), out = new Uint8Array(buffer);
+    const extra = 8 + 2 + 12 * 12 + 4;
+    v.setUint16(0, 0x4949); v.setUint16(2, 42, true); v.setUint32(4, 8, true); v.setUint16(8, 12, true);
+    [[256, 4, 1, w], [257, 4, 1, h], [258, 3, 3, extra], [259, 3, 1, 1], [262, 3, 1, 2], [273, 4, 1, head], [277, 3, 1, 3], [278, 4, 1, h], [279, 4, 1, size], [282, 5, 1, extra + 6], [283, 5, 1, extra + 14], [296, 3, 1, 2]]
+      .forEach(([id, type, count, value], i) => { const p = 10 + i * 12; v.setUint16(p, id, true); v.setUint16(p + 2, type, true); v.setUint32(p + 4, count, true); v.setUint32(p + 8, value, true); });
+    for (let i = 0; i < 3; i++) v.setUint16(extra + i * 2, 8, true);
+    for (const p of [extra + 6, extra + 14]) { v.setUint32(p, dpi, true); v.setUint32(p + 4, 1, true); }
+    for (let i = 0, p = head; i < w * h * 4; i += 4) { out[p++] = rgba[i]; out[p++] = rgba[i + 1]; out[p++] = rgba[i + 2]; }
+    return buffer;
+  },
+};
+class TiffError extends Error { constructor(code) { super(code); this.code = code; } }
+globalThis.Tiff = Tiff;
+globalThis.TiffError = TiffError;
+</script>
+<script>
+'use strict';
+// The measuring itself, without anything from the screen, so that test.js can run it.
+// A picture is { w, h, data (one number per pixel), top (highest number the file format can hold, or null), step (smallest difference), od }.
+// A row of bands is { kind: 'band' | 'total', bg, dark, w, h, boxes: [{ x, y }] }; x and y are the middle of a box, and all boxes in a row have the same size.
+const Calc = {
+  RIM: 0.15,        // part of the box on each side that is used for the background
+  TOLERANCE: 0.2,   // how far signal per µg may differ from the mean of a proportional range
+
+  // ---------- pictures ----------
+  // Raw numbers of a decoded file to one number per pixel. Colours are averaged, as ImageJ does.
+  picture({ w, h, channels, data, bits, float }, squareRoot = null) {
+    let grey = data;
+    if (channels === 3) { grey = new Float32Array(w * h); for (let i = 0, p = 0; i < grey.length; i++, p += 3) grey[i] = (data[p] + data[p + 1] + data[p + 2]) / 3; }
+    let top = float ? null : 2 ** bits - 1, step = float ? 0 : 1;
+    if (squareRoot) { grey = Float64Array.from(grey, (v) => v * v * squareRoot); top = top * top * squareRoot; step = 0; } // .gel files of GE/Molecular Dynamics store the square root
+    return { w, h, data: grey, top, step, od: false };
+  },
+  // Pixel to signal: more is always more protein. od: optical density of a scanned film or stained gel.
+  signal(pic, dark) {
+    const { data, top } = pic;
+    if (pic.od && top) return (i) => -Math.log10((Math.max(0, data[i]) + 1) / (top + 1));
+    return dark ? (i) => -data[i] : (i) => data[i];
+  },
+  sort: (a) => Float64Array.from(a).sort(),
+  median(a) { if (!a.length) return NaN; const s = Calc.sort(a), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; },
+  // Mean of the middle 60%: as robust as a median, without its rounding to whole grey values.
+  middle(a) { const s = Calc.sort(a), k = Math.floor(s.length * 0.2); let t = 0; for (let i = k; i < s.length - k; i++) t += s[i]; return t / (s.length - 2 * k); },
+  mean: (a) => a.reduce((x, y) => x + y, 0) / a.length,
+  sd(a) { if (a.length < 2) return null; const m = Calc.mean(a); return Math.sqrt(a.reduce((t, x) => t + (x - m) ** 2, 0) / (a.length - 1)); },
+  // Are the bands darker than what is around them? Compares how far the extremes in a rectangle are from its median.
+  isDark(pic, r) {
+    const v = [], skip = Math.max(1, Math.floor(Math.sqrt(r.w * r.h / 2e5)));
+    for (let y = r.y; y < r.y + r.h; y += skip) for (let x = r.x; x < r.x + r.w; x += skip) v.push(pic.data[y * pic.w + x]);
+    const s = Calc.sort(v), at = (p) => s[Math.min(s.length - 1, Math.floor(p * s.length))];
+    return at(0.5) - at(0.01) > at(0.99) - at(0.5);
+  },
+  smooth(a, r) {
+    if (r < 1) return Float64Array.from(a);
+    const out = new Float64Array(a.length), sum = [0];
+    for (let i = 0; i < a.length; i++) sum.push(sum[i] + a[i]);
+    for (let i = 0; i < a.length; i++) { const p = Math.max(0, i - r), q = Math.min(a.length, i + r + 1); out[i] = (sum[q] - sum[p]) / (q - p); }
+    return out;
+  },
+
+  // ---------- finding the lanes in a rectangle that the user has drawn ----------
+  // count: the number of lanes, or null to estimate it. Returns { w, h, boxes, dark }.
+  findLanes(pic, rect, count = null, kind = 'band', dark = pic.od || Calc.isDark(pic, rect)) {
+    const sig = Calc.signal(pic, dark), { x: X, y: Y, w: W, h: H } = rect, plain = (x, y) => sig((Y + y) * pic.w + X + x);
+    // A background that runs from top to bottom would look like a band, so that slope is taken out first.
+    const end = Math.max(1, Math.round(H * 0.06)), level = (from) => { const v = []; for (let y = from; y < from + end; y++) for (let x = 0; x < W; x++) v.push(plain(x, y)); return Calc.median(v); };
+    const slope = kind === 'total' || H <= end ? 0 : (level(H - end) - level(0)) / (H - end), at = (x, y) => plain(x, y) - slope * y;
+    // Strength per column: for bands the highest part of the column, for total protein its mean; each above the level between lanes.
+    const col = new Float64Array(W), v = Math.max(1, Math.round(H / 40));
+    for (let x = 0; x < W; x++) {
+      const c = new Float64Array(H);
+      for (let y = 0; y < H; y++) c[y] = at(x, y);
+      if (kind === 'total') col[x] = Calc.mean(c);
+      else { const s = Calc.smooth(c, v); col[x] = s.reduce((a, b) => Math.max(a, b), -Infinity) - Calc.median(s); }
+    }
+    const strength = Calc.smooth(col, Math.max(1, Math.round(W / 200)));
+    const sorted = Calc.sort(strength), low = sorted[Math.floor(W * 0.05)], high = sorted[W - 1 - Math.floor(W * 0.01)];
+    const s = strength.map((x) => x - low);
+    let runs = [];
+    const jumps = Calc.median(Array.from(s.slice(1), (x, i) => Math.abs(x - s[i])));
+    const limit = Math.max((high - low) * 0.025, jumps * 6);
+    for (let x = 0, from = -1; x <= W; x++) {
+      if (x < W && s[x] > limit) { if (from < 0) from = x; } else if (from >= 0) { runs.push({ from, to: x }); from = -1; }
+    }
+    // Neighbours that touch: split where the signal drops clearly between two tops.
+    runs = runs.flatMap(({ from, to }) => {
+      const cuts = [from];
+      for (let x = from + 1, top = s[from], dip = from; x < to; x++) {
+        if (s[x] < s[dip]) dip = x;
+        if (s[dip] < top * 0.6 && s[x] > s[dip] * 1.7) { cuts.push(dip); top = s[x]; dip = x; }
+        if (s[x] > top) { top = s[x]; dip = x; }
+      }
+      return cuts.map((c, i) => {
+        // Each run ends where its own signal falls to an eighth, so that a halo does not make it wider.
+        let a = c, b = cuts[i + 1] ?? to, most = 0;
+        for (let x = a; x < b; x++) most = Math.max(most, s[x]);
+        while (s[a] < most * 0.12) a++;
+        while (s[b - 1] < most * 0.12) b--;
+        return { from: a, to: b };
+      });
+    });
+    // An air bubble or a speck can cut one band in two: join pieces that together are no wider than an ordinary band.
+    const widths = Calc.sort(runs.map((r) => r.to - r.from)), ordinary = widths[Math.floor((widths.length - 1) * 0.75)];
+    runs = runs.reduce((out, r) => { const last = out.at(-1); if (last && r.to - last.from <= ordinary * 1.45) last.to = r.to; else out.push({ ...r }); return out; }, []);
+    const usual = Calc.median(runs.map((r) => r.to - r.from));
+    runs = usual < W * 0.012 ? [] : runs.filter((r) => r.to - r.from > usual * 0.35); // many tiny peaks are only noise
+    const heart = (a, b) => { let m = 0, t = 0; for (let x = a; x < b; x++) { const z = Math.max(0, s[x] - limit / 2); m += z; t += z * (x + 0.5); } return m ? t / m : null; };
+    let centres = runs.map((r) => heart(r.from, r.to));
+    const gaps = centres.slice(1).map((c, i) => c - centres[i]);
+    const least = Math.min(...gaps), steps = gaps.every((g) => Math.abs(g / least - Math.round(g / least)) < 0.22);
+    let pitch = !gaps.length ? W : steps ? least : Math.min(Calc.median(gaps), 1.4 * least);
+    if (count === null) { // an open place of two or more steps holds lanes without a visible band
+      const all = [];
+      centres.forEach((c, i) => {
+        if (i) { const n = Math.round((c - centres[i - 1]) / pitch); for (let k = 1; k < n; k++) all.push(centres[i - 1] + (k * (c - centres[i - 1])) / n); }
+        all.push(c);
+      });
+      centres = all.length ? all : [W / 2];
+    } else if (centres.length !== count) {
+      // An even grid, moved to where most signal lies on the lanes and least between them; then each lane to its own middle.
+      const sum = [0];
+      for (const x of s) sum.push(sum.at(-1) + x);
+      const part = (a, b) => { a = Math.max(0, Math.round(a)); b = Math.min(W, Math.round(b)); return b > a ? sum[b] - sum[a] : 0; };
+      let best = { score: -Infinity };
+      for (let p = W / count * 0.6; p <= W / count * 1.12; p += Math.max(0.25, W / count / 150)) {
+        for (let first = p * 0.35; first + (count - 1) * p <= W - p * 0.35; first += Math.max(1, p / 30)) {
+          let score = 0;
+          for (let k = 0; k < count; k++) { const c = first + k * p; score += 2 * part(c - p / 4, c + p / 4) - part(c - p / 2, c + p / 2); }
+          if (score > best.score) best = { score, first, p };
+        }
+      }
+      if (best.p === undefined) best = { first: W / count / 2, p: W / count };
+      pitch = best.p;
+      centres = Array.from({ length: count }, (_, k) => {
+        const c = best.first + k * pitch, a = Math.max(0, Math.round(c - pitch / 2)), b = Math.min(W, Math.round(c + pitch / 2));
+        return Math.max(c - pitch / 4, Math.min(c + pitch / 4, heart(a, b) ?? c));
+      });
+    }
+    const n = centres.length;
+    if (n > 1) pitch = (centres[n - 1] - centres[0]) / (n - 1);
+    const nearest = n > 1 ? Math.min(...centres.slice(1).map((c, i) => c - centres[i])) : W;
+    const wide = Calc.sort(runs.map((r) => r.to - r.from))[Math.floor((runs.length - 1) * 0.8)] ?? pitch;
+    const w = Math.max(3, Math.floor(Math.min(kind === 'total' ? pitch * 0.96 : wide * 1.1 + 2, nearest, W)));
+    if (kind === 'total') return { w, h: H, dark, boxes: centres.map((c) => ({ x: X + c, y: Y + H / 2 })) };
+
+    // Height: find the band in each lane, then one height that holds the tallest band plus room for the background.
+    const lanes = centres.map((c) => {
+      const row = new Float64Array(H), a = Math.max(0, Math.round(c - w * 0.3)), b = Math.min(W, Math.round(c + w * 0.3) + 1);
+      for (let y = 0; y < H; y++) { let t = 0; for (let x = a; x < b; x++) t += at(x, y); row[y] = t / (b - a); }
+      const p = Calc.smooth(row, Math.max(1, Math.round(H / 60))), base = Calc.median(p);
+      let top = 0;
+      for (let y = 1; y < H; y++) if (p[y] > p[top]) top = y;
+      const peak = p[top] - base;
+      let up = top, down = top;
+      while (up > 0 && p[up] - base > peak * 0.08) up--;
+      while (down < H - 1 && p[down] - base > peak * 0.08) down++;
+      return { peak, y: (up + down + 1) / 2, tall: down - up };
+    });
+    const strongest = Math.max(...lanes.map((l) => l.peak)), clear = lanes.filter((l) => l.peak > strongest * 0.05);
+    const tall = Calc.sort(clear.map((l) => l.tall))[Math.floor((clear.length - 1) * 0.8)] ?? H / 2;
+    const h = Math.max(5, Math.min(H, Math.ceil(tall / (1 - 2 * Calc.RIM - 0.08))));
+    const boxes = centres.map((c, i) => {
+      let { peak, y } = lanes[i];
+      if (peak <= strongest * 0.05) { // no clear band: the height of the neighbours
+        const near = lanes.map((l, k) => ({ l, d: Math.abs(k - i) })).filter((q) => q.l.peak > strongest * 0.05).sort((a, b) => a.d - b.d).slice(0, 2);
+        y = near.length ? Calc.mean(near.map((q) => q.l.y)) : H / 2;
+      }
+      return { x: X + c, y: Y + Math.max(h / 2, Math.min(H - h / 2, y)) };
+    });
+    return { w, h, dark, boxes };
+  },
+
+  // ---------- measuring ----------
+  edges(pic, row, box) { // whole pixels, inside the picture
+    const w = Math.min(Math.round(row.w), pic.w), h = Math.min(Math.round(row.h), pic.h);
+    return { w, h, x: Math.max(0, Math.min(pic.w - w, Math.round(box.x - w / 2))), y: Math.max(0, Math.min(pic.h - h, Math.round(box.y - h / 2))) };
+  },
+  // The signal from which pixels count as saturated, or null. Either the end of the file format,
+  // or a pile of pixels at exactly the highest value, which a camera with fewer bits or a contrast change leaves behind.
+  ceiling(pic, row) {
+    const sig = Calc.signal(pic, row.dark), all = [];
+    for (const b of row.boxes) { const e = Calc.edges(pic, row, b); for (let y = e.y; y < e.y + e.h; y++) for (let x = e.x; x < e.x + e.w; x++) all.push(sig(y * pic.w + x)); }
+    if (!all.length) return null;
+    const s = Calc.sort(all), max = s.at(-1), usual = s[s.length >> 1];
+    const one = (value) => Calc.signal({ ...pic, data: [value] }, row.dark)(0);
+    if (pic.top !== null) {
+      const end = one(row.dark || pic.od ? 0 : pic.top), near = pic.top === 255 ? one(row.dark || pic.od ? 1 : 254) : end;
+      if (max >= near) return near;
+    }
+    if (pic.od) return null;
+    const bin = Math.max(pic.step, (max - usual) * 0.002);
+    if (!(bin > 0)) return null;
+    const count = (a, b) => { let n = 0; for (let i = s.length - 1; i >= 0 && s[i] > a; i--) if (s[i] <= b) n++; return n; };
+    const pile = count(max - bin * 0.999, max), next = count(max - bin * 4.999, max - bin * 0.999) / 4;
+    return pile >= 12 && pile > 6 * next ? max - bin * 0.999 : null;
+  },
+  // One box: volume = sum of all pixels above the background.
+  box(pic, row, box, ceiling = Calc.ceiling(pic, row)) {
+    const sig = Calc.signal(pic, row.dark), e = Calc.edges(pic, row, box), { w, h } = e;
+    const at = (x, y) => sig((e.y + y) * pic.w + e.x + x), sides = row.bg === 'sides';
+    const long = sides ? w : h, across = sides ? h : w, get = sides ? (i, j) => at(i, j) : (i, j) => at(j, i); // i runs from rim to rim
+    const rim = Math.max(1, Math.round(long * Calc.RIM)), A = [], B = [];
+    for (let i = 0; i < rim; i++) for (let j = 0; j < across; j++) { A.push(get(i, j)); B.push(get(long - 1 - i, j)); }
+    const a = Calc.middle(A), b = Calc.middle(B);
+    const [from, to] = row.bg === 'none' ? [Calc.zero(pic, row), Calc.zero(pic, row)] : row.bg === 'low' ? [Math.min(a, b), Math.min(a, b)] : [a, b];
+    const middleA = (rim - 1) / 2, reach = Math.max(1, long - 1 - 2 * middleA);
+    const under = (i) => from + ((to - from) * (i - middleA)) / reach;
+    let volume = 0, raw = 0, saturated = 0, peak = -Infinity;
+    const profile = [], zero = Calc.zero(pic, row);
+    for (let i = 0; i < long; i++) {
+      let t = 0;
+      for (let j = 0; j < across; j++) { const v = get(i, j); t += v; if (ceiling !== null && v >= ceiling) saturated++; }
+      raw += t - zero * across;
+      volume += t - under(i) * across;
+      profile.push({ signal: t / across, under: under(i) });
+      peak = Math.max(peak, t / across - under(i));
+    }
+    // How much the volume of an empty box would vary, from the noise in the rims.
+    const sdOf = (r) => { const s = Calc.sort(r); return (s[Math.floor(s.length * 0.84)] - s[Math.floor(s.length * 0.16)]) / 2; };
+    const noise = Math.max((sdOf(A) + sdOf(B)) / 2, pic.step / Math.sqrt(12)) * Math.sqrt(w * h + (w * h) ** 2 / (A.length + B.length));
+    const flags = [];
+    if (saturated >= 3) flags.push('saturated');
+    if (row.bg !== 'none' && volume < 3 * noise) flags.push('faint');
+    else if (!sides && row.bg !== 'none' && rim > 1) {
+      // Signal that still rises inside a rim belongs to a band that does not fit, or to a neighbour.
+      const half = rim >> 1, part = (r, p, q) => Calc.middle(r.slice(p * across, q * across));
+      const rise = Math.max(part(A, rim - half, rim) - part(A, 0, half), part(B, rim - half, rim) - part(B, 0, half), part(A, 0, half) - part(A, rim - half, rim), part(B, 0, half) - part(B, rim - half, rim));
+      if (rise > 0.12 * peak) flags.push('edge');
+    }
+    return { ...e, volume, raw, background: raw - volume, saturated: saturated / (w * h), noise, flags, profile };
+  },
+  // What "no signal" is without a background: black for light bands, white for dark ones.
+  zero: (pic, row) => (pic.od || !row.dark ? 0 : -(pic.top ?? 0)),
+  row(pic, row) {
+    const ceiling = Calc.ceiling(pic, row), out = row.boxes.map((b) => Calc.box(pic, row, b, ceiling));
+    out.forEach((m, i) => { if (row.boxes.some((b, k) => k !== i && Math.abs(b.x - row.boxes[i].x) < row.w - 1 && Math.abs(b.y - row.boxes[i].y) < row.h - 1)) m.flags.push('overlap'); });
+    return out;
+  },
+
+  // ---------- comparing lanes ----------
+  // volumes and reference: one number per lane, or null for a lane that does not take part. groups: a name per lane, or ''.
+  // Returns per lane the ratio and the value relative to the mean of the base group, and per group mean and SD.
+  compare(volumes, reference, groups, base) {
+    const ratio = volumes.map((v, i) => (v === null || !groups[i] ? null : !reference ? v : reference[i] > 0 ? v / reference[i] : null));
+    const names = [...new Set(groups.filter((g, i) => g && ratio[i] !== null))];
+    const inBase = ratio.filter((r, i) => r !== null && groups[i] === base), one = inBase.length ? Calc.mean(inBase) : NaN;
+    const relative = ratio.map((r) => (r === null || !(one > 0) ? null : r / one));
+    return { ratio, relative, groups: names.map((name) => {
+      const v = relative.filter((r, i) => r !== null && groups[i] === name);
+      return { name, n: v.length, mean: v.length ? Calc.mean(v) : null, sd: Calc.sd(v), values: v };
+    }) };
+  },
+  cv(a) { const v = a.filter((x) => x !== null); return v.length > 1 ? (Calc.sd(v) / Calc.mean(v)) * 100 : null; },
+  // Dilution series: over which loads is the signal proportional to the load? Dividing by a loading control is only right there.
+  // Takes the longest run of at least three successive loads whose signal per µg stays within TOLERANCE of its mean.
+  // broken: true for a lane that cannot be right, such as a saturated one; its load never belongs to the range.
+  linear(loads, volumes, broken = []) {
+    const by = new Map(), wrong = new Set(loads.filter((_, i) => broken[i]));
+    loads.forEach((l, i) => { if (l > 0 && volumes[i] !== null) by.set(l, [...(by.get(l) ?? []), volumes[i]]); });
+    const points = [...by].sort((a, b) => a[0] - b[0]).map(([load, v]) => ({ load, volume: Calc.mean(v), per: Calc.mean(v) / load }));
+    if (points.length < 3) return null;
+    let best = null;
+    for (let i = 0; i < points.length; i++) for (let j = i + 3; j <= points.length; j++) {
+      const run = points.slice(i, j), per = Calc.mean(run.map((p) => p.per)), off = Math.max(...run.map((p) => Math.abs(p.per / per - 1)));
+      if (per > 0 && !run.some((p) => wrong.has(p.load)) && off <= Calc.TOLERANCE && (!best || run.length > best.run.length || (run.length === best.run.length && off < best.off))) best = { run, per, off };
+    }
+    points.forEach((p) => { p.ok = !!best && best.run.includes(p); });
+    return { points, range: best && { from: best.run[0], to: best.run.at(-1), per: best.per } };
+  },
+};
+globalThis.Calc = Calc;
+</script>
+<script>
+'use strict';
+// An invented western blot, drawn by the program: a target protein and a loading control on the same eleven lanes.
+// Lanes 1 to 6: control and treated, three each. Lanes 7 to 11: a dilution series. Never put real data in this file.
+const Example = {
+  groups: ['Controle', 'Controle', 'Controle', 'Behandeld', 'Behandeld', 'Behandeld', '', '', '', '', ''],
+  loads: [null, null, null, null, null, null, 2.5, 5, 10, 20, 40],
+  // What was really "loaded" (µg) and how much target protein there is per µg.
+  loaded: [16, 14, 18, 15, 19, 14, 2.5, 5, 10, 20, 40],
+  target: [1, 1.12, 0.9, 2.3, 2.05, 2.45, 1, 1, 1, 1, 1],
+  W: 1240, H: 620,
+  random(seed) { // the same "noise" every time (mulberry32)
+    return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  },
+  // bands: [{ x, y, volume, wide, tall }]. Returns 16-bit pixels, light bands on a dark, slightly uneven background.
+  draw(bands, { w = Example.W, h = Example.H, seed = 1, base = 900, slope = 300, noise = 45, top = 65535 } = {}) {
+    const f = new Float64Array(w * h), random = Example.random(seed);
+    for (const { x, y, volume, wide = 34, tall = 6 } of bands) {
+      const part = [], X = Math.ceil(wide * 1.7), Y = Math.ceil(tall * 5);
+      let sum = 0;
+      for (let dy = -Y; dy <= Y; dy++) for (let dx = -X; dx <= X; dx++) {
+        const px = Math.round(x) + dx, py = Math.round(y) + dy;
+        if (px < 0 || py < 0 || px >= w || py >= h) continue;
+        const bend = tall * 0.35 * (dx / wide) ** 2; // bands curve a little at the ends
+        const v = Math.exp(-(((px - x) / wide) ** 6) - (py - y - bend) ** 2 / (2 * tall * tall));
+        part.push([py * w + px, v]);
+        sum += v;
+      }
+      for (const [i, v] of part) f[i] += (v / sum) * volume;
+    }
+    const data = new Uint16Array(w * h);
+    for (let i = 0; i < data.length; i++) {
+      const gauss = Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random());
+      data[i] = Math.max(0, Math.min(top, Math.round(f[i] + base + slope * (Math.floor(i / w) / h) + slope * 0.5 * ((i % w) / w) + noise * gauss + gauss * Math.sqrt(Math.max(0, f[i])) * 0.6)));
+    }
+    return { w, h, channels: 1, data, bits: 16, float: false };
+  },
+  lane: (i) => 95 + i * 105,
+  pictures() {
+    const { loaded, target, lane } = Example, smile = (i) => 0.45 * (i - 5) ** 2;
+    return [
+      { name: 'voorbeeld-doeleiwit.tif', rect: { x: 30, y: 215, w: 1180, h: 110 }, ...Example.draw([
+        ...loaded.map((l, i) => ({ x: lane(i), y: 262 + smile(i), volume: l * target[i] * 2.6e5 })),
+        ...loaded.map((l, i) => ({ x: lane(i), y: 420 + smile(i), volume: l * 1.5e4, tall: 5 }))], { seed: 11 }) },
+      { name: 'voorbeeld-laadcontrole.tif', rect: { x: 30, y: 355, w: 1180, h: 125 }, ...Example.draw(
+        loaded.map((l, i) => ({ x: lane(i), y: 408 + smile(i), volume: l * 2.4e6, tall: 7 })), { seed: 12 }) },
+    ];
+  },
+};
+globalThis.Example = Example;
+</script>
+<script>
+'use strict';
+globalThis.TEXT = {
+  nl: {
+    app: 'Blotmeter', choose: 'Open blots', example: 'Open het voorbeeld', privacy: 'Je beelden blijven op je eigen computer.',
+    startTitle: 'Meet de banden op je western blot',
+    startText: 'Sleep de originele TIFF van je imager in dit venster en trek een kader om een rij banden. Het programma zoekt de lanen, trekt de achtergrond af, deelt door je laadcontrole of het totaal eiwit en waarschuwt bij verzadigde banden.',
+    viewerTitle: 'Beeld', addBand: 'Rij banden aanwijzen', addTotal: 'Totaal eiwit aanwijzen', zoomFit: 'Passend', zoomIn: 'Inzoomen', zoomOut: 'Uitzoomen',
+    tipFirst: 'Klik op Rij banden aanwijzen en trek een kader om één rij banden, over alle lanen heen.', tipDraw: 'Trek een kader over alle lanen, met boven en onder wat achtergrond. Escape stopt.',
+    tipTotal: 'Trek een kader over alle lanen en over de hele hoogte die moet meetellen. Escape stopt.',
+    tipMove: 'Versleep een kader om het te verplaatsen, met Shift de hele rij. Aan de hoek verander je de maat van alle kaders in de rij. Pijltjestoetsen verschuiven één pixel.',
+    black: 'Zwartpunt', white: 'Witpunt', viewOnly: 'Alleen voor de weergave, niet voor de meting.',
+    polarity: 'Banden zijn', pol_auto: 'automatisch', pol_dark: 'donker', pol_light: 'licht', scale: 'Bron', scale_linear: 'imager (lineair)', scale_od: 'scan van film of gel (dichtheid)',
+    noteLossy: '{name} is een JPEG of WebP. Zulke bestanden zijn gecomprimeerd en vaak al bewerkt. Meet liever op de originele TIFF.', note8: '{name} heeft 8 bit: hoogstens 256 grijswaarden. Heeft je imager een 16-bits bestand, gebruik dan dat.',
+    notePng16: '{name} is een 16-bits PNG. De browser rondt die af op 8 bit. Exporteer liever als TIFF.',
+    benchTitle: 'Lanen', laneCount: 'Aantal lanen', benchHint: 'Klik op een laannummer om die laan over te slaan, bijvoorbeeld een ladder. Vul Lading alleen in bij een verdunningsreeks.',
+    lane: 'Laan {n}', group: 'Groep', load: 'Lading (µg)', groupOf: 'Groep van laan {n}', loadOf: 'Lading van laan {n} in µg', protein: 'Eiwit {n}', total: 'Totaal eiwit', nameOf: 'Naam van rij {n}',
+    background: 'Achtergrond', bg_line: 'boven en onder', bg_low: 'laagste rand', bg_sides: 'links en rechts', bg_none: 'geen', size: 'Kader (px)', width: 'Breedte', height: 'Hoogte', remove: 'Rij verwijderen',
+    volume: 'Volume', per: 'Gedeeld door {ref}', relative: 'Ten opzichte van {base}', boxLabel: '{name}, laan {n}', allLanes: 'alle lanen',
+    f_saturated: 'verzadigd', f_faint: 'niet boven achtergrond', f_edge: 'loopt door in de rand', f_overlap: 'kaders overlappen', f_outside: 'buiten bereik reeks',
+    resultsTitle: 'Uitkomst', reference: 'Delen door', noReference: 'niets', base: 'Vergelijken met', needGroup: 'Vul bij minstens één laan een groep in om lanen te vergelijken.',
+    fine: 'Geen verzadigde, te zwakke of afgesneden banden gevonden.',
+    c_saturated: '{name}: verzadigde pixels in laan {lanes}. Het echte signaal is daar hoger. Neem een kortere belichting.',
+    c_faint: '{name}: geen signaal boven de ruis in laan {lanes}.', c_edge: '{name}: de band of iets ernaast loopt door in de rand van het kader in laan {lanes}. Maak de kaders hoger, verplaats ze of kies een andere achtergrond.',
+    c_overlap: '{name}: kaders overlappen in laan {lanes}, dus een deel telt dubbel.', c_outside: '{name}: laan {lanes} valt buiten het bereik waarin je verdunningsreeks evenredig is.',
+    c_cv: '{name} verschilt {cv}% tussen de vergeleken lanen (variatiecoëfficiënt). Controleer of er gelijk is geladen.', c_none: '{name}: geen drie opeenvolgende ladingen met een evenredig signaal. Delen door een laadcontrole is dan niet betrouwbaar.',
+    c_alone: 'De waarden zijn niet gedeeld door een laadcontrole of totaal eiwit.',
+    chartY: 'relatief ({base} = 1)', sample: 'Groep', n: 'n', mean: 'Gemiddelde', sd: 'SD', lanesNote: 'n is het aantal lanen. Lanen van hetzelfde monster zijn geen biologische herhalingen.',
+    linearTitle: 'Verdunningsreeks', linearText: 'Een punt is gevuld als het signaal per µg hoogstens 20% afwijkt van het gemiddelde van het bereik. Alleen in dat bereik mag je lanen vergelijken.',
+    range: 'Evenredig van {from} tot {to} µg.', noRange: 'Geen evenredig bereik gevonden.',
+    save: 'Tabel opslaan (CSV)', savePicture: 'Beeld met kaders opslaan (PNG)', saveChart: 'Grafiek opslaan (PNG)', methodTitle: 'Tekst voor je methode',
+    method: 'De banden zijn gemeten met Blotmeter {v} op {files}. Per rij zijn kaders van gelijke grootte gebruikt ({sizes} pixels). Het volume is de som van de pixelwaarden boven de achtergrond, bepaald aan de rand van het kader ({bg}). {norm} {rel} {sat}',
+    m_norm: 'Het volume is per laan gedeeld door dat van {ref}.', m_alone: 'Er is niet genormaliseerd.', m_rel: 'De waarden zijn uitgedrukt ten opzichte van het gemiddelde van {base}.', m_sat: 'Verzadigde pixels: {what}.', m_nosat: 'Er waren geen verzadigde pixels in de gemeten kaders.', m_od: 'De pixelwaarden zijn eerst omgezet naar niet-gekalibreerde optische dichtheid.',
+    opened: '{n} geopend.', openedBad: '{n} geopend. Niet gelukt: {bad}.', small: 'Dat kader is te klein. Trek het over de hele rij banden.', tooMany: 'Alleen de eerste {n} lagen van {name} zijn geopend.',
+    e_bigtiff: 'BigTIFF', e_broken: 'beschadigd of geen beeld', e_compression: 'onbekende compressie', e_kind: 'onbekend soort TIFF', e_bits: 'onbekende bitdiepte', e_large: 'te groot', imageCount: '{n} beeld', imagesCount: '{n} beelden',
+    csv: ['beeld', 'rij', 'laan', 'overgeslagen', 'groep', 'lading (µg)', 'x', 'y', 'breedte', 'hoogte', 'som zonder aftrek', 'achtergrond', 'volume', 'verzadigde pixels (%)', 'opmerkingen', 'gedeeld door', 'verhouding', 'relatief', 'vergeleken met'], yes: 'ja', outCsv: 'blotmeting.csv', outPicture: 'blot-met-kaders.png', outChart: 'blot-grafiek.png',
+    sourcesTitle: 'Bronnen',
+    limits: [
+      'Een western blot geeft verhoudingen, geen hoeveelheden. Vergelijk alleen lanen van dezelfde blot en dezelfde belichting.',
+      'Delen door een laadcontrole klopt alleen als beide signalen evenredig zijn met de hoeveelheid eiwit. Een verdunningsreeks op dezelfde blot laat dat zien.',
+      'Verzadigde banden zijn niet te herstellen. Het programma vindt ze ook als alleen het contrast is aangepast, maar niet als ze zijn verkleind of zwaar gecomprimeerd.',
+      'De kaders zijn een voorstel. Kijk ze na en verschuif ze waar nodig.',
+      'De achtergrond is een rechte lijn tussen twee randen van het kader, elk 15% breed. Laagste rand gebruikt alleen de kant met het minste signaal, voor als er vlak boven of onder de band iets anders zit.',
+      'Optische dichtheid van een filmscan is niet gekalibreerd en heeft alleen zin als de scanner zelf niets aan het contrast verandert.',
+      'Het programma toetst geen verschillen. Gebruik voor statistiek één waarde per onafhankelijk experiment.',
+    ],
+    sources: ['Kwantificeren van western blots: Taylor e.a. 2013', 'Veelgemaakte fouten bij densitometrie: Butler e.a. 2019', 'Totaal eiwit als laadcontrole: Westerberg e.a. 2025'],
+  },
+  en: {
+    app: 'Blot Measurer', choose: 'Open blots', example: 'Open the example', privacy: 'Your images stay on your own computer.',
+    startTitle: 'Measure the bands on your western blot',
+    startText: 'Drag the original TIFF from your imager into this window and draw a frame around a row of bands. The program finds the lanes, subtracts the background, divides by your loading control or total protein and warns about saturated bands.',
+    viewerTitle: 'Image', addBand: 'Mark a row of bands', addTotal: 'Mark total protein', zoomFit: 'Fit', zoomIn: 'Zoom in', zoomOut: 'Zoom out',
+    tipFirst: 'Click Mark a row of bands and draw a frame around one row of bands, across all lanes.', tipDraw: 'Draw a frame across all lanes, with some background above and below. Escape stops.',
+    tipTotal: 'Draw a frame across all lanes and over the full height that should count. Escape stops.',
+    tipMove: 'Drag a box to move it, with Shift the whole row. Drag the corner to resize all boxes in the row. Arrow keys move one pixel.',
+    black: 'Black point', white: 'White point', viewOnly: 'Only for display, not for the measurement.',
+    polarity: 'Bands are', pol_auto: 'automatic', pol_dark: 'dark', pol_light: 'light', scale: 'Source', scale_linear: 'imager (linear)', scale_od: 'scan of film or gel (density)',
+    noteLossy: '{name} is a JPEG or WebP. Such files are compressed and often already edited. Measure on the original TIFF if you can.', note8: '{name} has 8 bits: at most 256 grey values. If your imager has a 16-bit file, use that.',
+    notePng16: '{name} is a 16-bit PNG. The browser rounds it to 8 bits. Export as TIFF if you can.',
+    benchTitle: 'Lanes', laneCount: 'Number of lanes', benchHint: 'Click a lane number to skip that lane, for example a ladder. Fill in Load only for a dilution series.',
+    lane: 'Lane {n}', group: 'Group', load: 'Load (µg)', groupOf: 'Group of lane {n}', loadOf: 'Load of lane {n} in µg', protein: 'Protein {n}', total: 'Total protein', nameOf: 'Name of row {n}',
+    background: 'Background', bg_line: 'top and bottom', bg_low: 'lowest rim', bg_sides: 'left and right', bg_none: 'none', size: 'Box (px)', width: 'Width', height: 'Height', remove: 'Remove row',
+    volume: 'Volume', per: 'Divided by {ref}', relative: 'Relative to {base}', boxLabel: '{name}, lane {n}', allLanes: 'all lanes',
+    f_saturated: 'saturated', f_faint: 'not above background', f_edge: 'runs into the rim', f_overlap: 'boxes overlap', f_outside: 'outside series range',
+    resultsTitle: 'Results', reference: 'Divide by', noReference: 'nothing', base: 'Compare with', needGroup: 'Fill in a group for at least one lane to compare lanes.',
+    fine: 'No saturated, too faint or cut-off bands found.',
+    c_saturated: '{name}: saturated pixels in lane {lanes}. The real signal is higher there. Take a shorter exposure.',
+    c_faint: '{name}: no signal above the noise in lane {lanes}.', c_edge: '{name}: the band or something next to it runs into the rim of the box in lane {lanes}. Make the boxes taller, move them or choose another background.',
+    c_overlap: '{name}: boxes overlap in lane {lanes}, so part of the signal counts twice.', c_outside: '{name}: lane {lanes} falls outside the range where your dilution series is proportional.',
+    c_cv: '{name} differs {cv}% between the compared lanes (coefficient of variation). Check that loading was equal.', c_none: '{name}: no three successive loads with a proportional signal. Dividing by a loading control is not reliable then.',
+    c_alone: 'The values are not divided by a loading control or total protein.',
+    chartY: 'relative ({base} = 1)', sample: 'Group', n: 'n', mean: 'Mean', sd: 'SD', lanesNote: 'n is the number of lanes. Lanes of the same sample are not biological replicates.',
+    linearTitle: 'Dilution series', linearText: 'A point is filled if its signal per µg is within 20% of the mean of the range. Only compare lanes within that range.',
+    range: 'Proportional from {from} to {to} µg.', noRange: 'No proportional range found.',
+    save: 'Save table (CSV)', savePicture: 'Save image with boxes (PNG)', saveChart: 'Save chart (PNG)', methodTitle: 'Text for your methods',
+    method: 'Bands were measured with Blot Measurer {v} on {files}. Boxes of equal size were used within each row ({sizes} pixels). The volume is the sum of the pixel values above the background, taken from the rim of the box ({bg}). {norm} {rel} {sat}',
+    m_norm: 'The volume was divided by that of {ref} in the same lane.', m_alone: 'Values were not normalised.', m_rel: 'Values are expressed relative to the mean of {base}.', m_sat: 'Saturated pixels: {what}.', m_nosat: 'There were no saturated pixels in the measured boxes.', m_od: 'Pixel values were first converted to uncalibrated optical density.',
+    opened: 'Opened {n}.', openedBad: 'Opened {n}. Failed: {bad}.', small: 'That frame is too small. Draw it across the whole row of bands.', tooMany: 'Only the first {n} layers of {name} were opened.',
+    e_bigtiff: 'BigTIFF', e_broken: 'damaged or not an image', e_compression: 'unknown compression', e_kind: 'unknown kind of TIFF', e_bits: 'unknown bit depth', e_large: 'too large', imageCount: '{n} image', imagesCount: '{n} images',
+    csv: ['image', 'row', 'lane', 'skipped', 'group', 'load (µg)', 'x', 'y', 'width', 'height', 'sum without subtraction', 'background', 'volume', 'saturated pixels (%)', 'remarks', 'divided by', 'ratio', 'relative', 'compared with'], yes: 'yes', outCsv: 'blot-measurement.csv', outPicture: 'blot-with-boxes.png', outChart: 'blot-chart.png',
+    sourcesTitle: 'Sources',
+    limits: [
+      'A western blot gives ratios, not amounts. Only compare lanes of the same blot and the same exposure.',
+      'Dividing by a loading control is only correct if both signals are proportional to the amount of protein. A dilution series on the same blot shows that.',
+      'Saturated bands cannot be repaired. The program also finds them if only the contrast was changed, but not if the image was resized or heavily compressed.',
+      'The boxes are a proposal. Check them and move them where needed.',
+      'The background is a straight line between two rims of the box, each 15% wide. Lowest rim uses only the side with the least signal, for when something else lies just above or below the band.',
+      'Optical density of a film scan is not calibrated and only makes sense if the scanner itself does not change the contrast.',
+      'The program does not test differences. For statistics, use one value per independent experiment.',
+    ],
+    sources: ['Quantifying western blots: Taylor et al. 2013', 'Common mistakes in densitometry: Butler et al. 2019', 'Total protein as loading control: Westerberg et al. 2025'],
+  },
+};
+</script>
+<script>
+'use strict';
+// The screen. kit.js supplies $, el, t, num, lang, download, onFiles and start; its Clear button loads the page again.
+const MAX_LAYERS = 8, COLOURS = 5;
+const SOURCES = ['https://doi.org/10.1007/s12033-013-9672-6', 'https://doi.org/10.1155/2019/5214821', 'https://doi.org/10.1371/journal.pone.0328136'];
+let images = [], rows = [], lanes = [], current = 0, message = null;
+let refer = null, base = '', selected = null, mode = null, zoom = null, nextColour = 0; // refer: the row to divide by; zoom: null = fit
+const NS = 'http://www.w3.org/2000/svg';
+const svg = (tag, at = {}, ...kids) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); e.append(...kids); return e; };
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const colour = (name) => { $('probe').style.color = `var(--${name})`; return getComputedStyle($('probe')).color; };
+const nameOf = (row) => row.name || (row.kind === 'total' ? t('total') : t('protein', { n: row.number }));
+const laneList = (list) => list.join(', ');
+
+// ---------- opening files ----------
+async function decode(file) {
+  const buffer = await file.arrayBuffer(), bytes = new Uint8Array(buffer);
+  if (Tiff.isTiff(bytes) || Tiff.isBigTiff(bytes)) {
+    const tiff = Tiff.open(buffer), out = [], n = Math.min(tiff.layers.length, MAX_LAYERS);
+    for (let i = 0; i < n; i++) {
+      const { d } = tiff.layers[i];
+      const root = Tiff.tag(tiff.file, d, 33445, [0])[0] === 2 ? Tiff.tag(tiff.file, d, 33446, [1])[0] : null;
+      out.push({ name: file.name + (n > 1 ? ` (${i + 1})` : ''), pic: Calc.picture(await Tiff.read(tiff, i), root), notes: [] });
+    }
+    out.forEach((x) => { if (x.pic.top === 255) x.notes.push('note8'); });
+    return { list: out, more: tiff.layers.length > n };
+  }
+  const bitmap = await createImageBitmap(file, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  const c = el('canvas', { width: bitmap.width, height: bitmap.height }), g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(bitmap, 0, 0);
+  const { data } = g.getImageData(0, 0, c.width, c.height), rgb = new Uint8Array((data.length / 4) * 3);
+  for (let i = 0, p = 0; i < data.length; i += 4) { rgb[p++] = data[i]; rgb[p++] = data[i + 1]; rgb[p++] = data[i + 2]; }
+  const png = bytes[0] === 0x89 && bytes[1] === 0x50, lossy = (bytes[0] === 0xff && bytes[1] === 0xd8) || (bytes[8] === 0x57 && bytes[9] === 0x45);
+  return { list: [{ name: file.name, pic: Calc.picture({ w: c.width, h: c.height, channels: 3, data: rgb, bits: 8, float: false }), notes: [lossy ? 'noteLossy' : png && bytes[24] === 16 ? 'notePng16' : 'note8'] }] };
+}
+function addImage({ name, pic, notes }) {
+  let min = Infinity, max = -Infinity;
+  for (let i = 0; i < pic.data.length; i++) { const v = pic.data[i]; if (v < min) min = v; if (v > max) max = v; }
+  const step = Math.max(1, Math.floor(pic.data.length / 2e5)), some = [];
+  for (let i = 0; i < pic.data.length; i += step) some.push(pic.data[i]);
+  const s = Calc.sort(some), spot = (v) => (max > min ? Math.round(Math.cbrt((v - min) / (max - min)) * 1000) : 0);
+  images.push({ name, pic, notes, min, max, black: spot(s[Math.floor(s.length * 0.005)]), white: Math.max(1, spot(s[Math.floor(s.length * 0.998)])), polarity: 'auto', scale: 'linear' });
+}
+async function open(files) {
+  const bad = [], before = images.length;
+  let extra = null;
+  for (const file of files) {
+    try {
+      const { list, more } = await decode(file);
+      list.forEach(addImage);
+      if (more) extra = file.name;
+    } catch (e) { bad.push(`${file.name} (${t('e_' + (e.code && TEXT.nl['e_' + e.code] ? e.code : 'broken'))})`); }
+  }
+  if (images.length > before) { current = before; zoom = null; }
+  message = () => { const count = images.length - before, n = t(count === 1 ? 'imageCount' : 'imagesCount', { n: count }); return bad.length ? t('openedBad', { n, bad: bad.join(', ') }) : extra ? t('tooMany', { n: MAX_LAYERS, name: extra }) : t('opened', { n }); };
+  render();
+}
+function openExample() {
+  for (const p of Example.pictures()) {
+    addImage({ name: p.name, pic: Calc.picture(p), notes: [] });
+    addRow('band', p.rect, images.length - 1, Example.loads.length);
+  }
+  const en = lang === 'en';
+  rows[0].name = en ? 'Target protein' : 'Doeleiwit';
+  rows[1].name = en ? 'Loading control' : 'Laadcontrole';
+  lanes.forEach((l, i) => { l.group = en ? { Controle: 'Control', Behandeld: 'Treated' }[Example.groups[i]] ?? '' : Example.groups[i]; l.load = Example.loads[i]; });
+  refer = rows[1];
+  base = lanes[0].group;
+  current = 0;
+  render();
+}
+
+// ---------- rows of bands ----------
+function find(row, count) {
+  const image = images[row.image], forced = image.pic.od || image.polarity === 'dark' ? true : image.polarity === 'light' ? false : undefined;
+  Object.assign(row, Calc.findLanes(image.pic, row.rect, count, row.kind, forced));
+  row.dirty = true;
+}
+function addRow(kind, rect, image = current, count = rows.length ? lanes.length : null) {
+  const number = rows.filter((r) => r.kind === 'band').reduce((m, r) => Math.max(m, r.number), 0) + 1;
+  const row = { kind, rect, image, name: '', number, colour: nextColour++ % COLOURS, bg: kind === 'total' ? 'sides' : 'line' };
+  find(row, count);
+  if (!rows.length) setLanes(row.boxes.length);
+  rows.push(row);
+  if (kind === 'total' && !refer) refer = row;
+  selected = { row, lane: 0 };
+}
+const setLanes = (n) => { lanes = Array.from({ length: n }, (_, i) => lanes[i] ?? { skip: false, group: '', load: null }); };
+function measure() {
+  for (const row of rows) if (row.dirty) { row.m = Calc.row(images[row.image].pic, row); row.dirty = false; }
+  const groups = lanes.map((l) => (l.skip ? '' : l.group.trim())), names = [...new Set(groups.filter(Boolean))];
+  if (!names.includes(base)) base = names[0] ?? '';
+  if (!rows.includes(refer)) refer = null;
+  const loads = lanes.map((l) => (l.skip ? null : l.load));
+  for (const row of rows) {
+    row.volumes = row.m.map((m, i) => (lanes[i].skip ? null : m.volume));
+    row.linear = Calc.linear(loads, row.volumes, row.m.map((m) => m.flags.includes('saturated') || m.flags.includes('faint')));
+    const range = row.linear?.range;
+    row.flags = row.m.map((m, i) => {
+      if (lanes[i].skip) return [];
+      const outside = range && groups[i] && (m.volume < range.from.volume * (1 - Calc.TOLERANCE) || m.volume > range.to.volume * (1 + Calc.TOLERANCE));
+      return outside ? [...m.flags, 'outside'] : m.flags;
+    });
+  }
+  // A lane of the dilution series without a group still gets a ratio, but does not join a group.
+  for (const row of rows) row.result = row === refer ? null : Calc.compare(row.volumes, refer?.volumes, groups, base);
+  return { groups, names };
+}
+
+// ---------- the image ----------
+function drawPhoto() {
+  const { pic, min, max, black, white } = images[current], c = $('photo'), g = c.getContext('2d');
+  c.width = pic.w; c.height = pic.h;
+  const out = g.createImageData(pic.w, pic.h), px = new Uint32Array(out.data.buffer);
+  const lo = min + (max - min) * (black / 1000) ** 3, hi = min + (max - min) * (white / 1000) ** 3, k = 255 / (hi - lo || 1);
+  for (let i = 0; i < px.length; i++) { const v = clamp((pic.data[i] - lo) * k, 0, 255) | 0; px[i] = 0xff000000 | (v << 16) | (v << 8) | v; }
+  g.putImageData(out, 0, 0);
+}
+function layout() {
+  if (!images.length) return;
+  const { pic } = images[current], fit = Math.min(($('stage').clientWidth || 600) / pic.w, Math.max(320, innerHeight * 0.55) / pic.h), z = zoom ?? fit;
+  $('sheet').style.width = `${pic.w * z}px`;
+  $('sheet').style.height = `${pic.h * z}px`;
+  return z;
+}
+function setZoom(z) { // keeps the middle of the view in place
+  const s = $('stage'), old = layout(), x = (s.scrollLeft + s.clientWidth / 2) / old, y = (s.scrollTop + s.clientHeight / 2) / old;
+  zoom = z === null ? null : clamp(z, 0.05, 12);
+  const now = layout();
+  s.scrollLeft = x * now - s.clientWidth / 2;
+  s.scrollTop = y * now - s.clientHeight / 2;
+  drawBoxes();
+}
+function drawBoxes() {
+  const { pic } = images[current], z = layout(), root = $('overlay'), focus = document.activeElement?.dataset?.box;
+  root.setAttribute('viewBox', `0 0 ${pic.w} ${pic.h}`);
+  const px = (n) => n / z;
+  root.replaceChildren();
+  rows.forEach((row, r) => {
+    if (row.image !== current) return;
+    const g = svg('g', { class: `c${row.colour}` });
+    row.boxes.forEach((b, i) => {
+      const e = Calc.edges(pic, row, b), at = { x: e.x, y: e.y, width: e.w, height: e.h }, on = selected?.row === row && selected.lane === i;
+      g.append(svg('rect', { ...at, class: 'halo' }));
+      const box = svg('rect', { ...at, class: `box${on ? ' on' : ''}${lanes[i].skip ? ' skip' : ''}`, tabindex: 0, role: 'button', 'aria-label': t('boxLabel', { name: nameOf(row), n: i + 1 }), 'data-box': `${r}:${i}` });
+      g.append(box, svg('text', { x: e.x + e.w / 2, y: e.y - px(4), 'font-size': px(14), 'stroke-width': px(3), 'text-anchor': 'middle' }, String(i + 1)));
+      if (on) g.append(svg('rect', { x: e.x + e.w - px(6), y: e.y + e.h - px(6), width: px(12), height: px(12), class: 'grip', 'data-grip': `${r}:${i}` }));
+    });
+    root.append(g);
+  });
+  if (focus) root.querySelector(`[data-box="${focus}"]`)?.focus({ preventScroll: true });
+}
+function changed(row) { row.dirty = true; drawBoxes(); values(); }
+function place(e) { const r = $('overlay').getBoundingClientRect(), { pic } = images[current]; return { x: ((e.clientX - r.left) / r.width) * pic.w, y: ((e.clientY - r.top) / r.height) * pic.h }; }
+function setMode(m) {
+  mode = m;
+  $('addBand').setAttribute('aria-pressed', m === 'band');
+  $('addTotal').setAttribute('aria-pressed', m === 'total');
+  $('sheet').classList.toggle('draw', !!m);
+  $('tip').textContent = t(m === 'band' ? 'tipDraw' : m === 'total' ? 'tipTotal' : rows.length ? 'tipMove' : 'tipFirst');
+}
+$('overlay').addEventListener('pointerdown', (e) => {
+  if (e.button) return;
+  const from = place(e), root = $('overlay'), { pic } = images[current], d = e.target.dataset, key = d.box ?? d.grip;
+  let move, up = () => {};
+  if (mode) {
+    const kind = mode, rubber = svg('rect', { class: 'rubber' });
+    let rect = null;
+    root.append(rubber);
+    move = (p) => {
+      const x = Math.round(clamp(Math.min(p.x, from.x), 0, pic.w)), y = Math.round(clamp(Math.min(p.y, from.y), 0, pic.h));
+      rect = { x, y, w: Math.round(clamp(Math.max(p.x, from.x), 0, pic.w)) - x, h: Math.round(clamp(Math.max(p.y, from.y), 0, pic.h)) - y };
+      for (const [k, v] of [['x', rect.x], ['y', rect.y], ['width', rect.w], ['height', rect.h]]) rubber.setAttribute(k, v);
+    };
+    up = () => {
+      message = null;
+      setMode(null);
+      if (rect && rect.w >= 12 && rect.h >= 8) addRow(kind, rect); else message = () => t('small');
+      render();
+    };
+  } else if (key) {
+    const [r, i] = key.split(':').map(Number), row = rows[r], old = row.boxes.map((b) => ({ ...b })), { w, h } = row, b = row.boxes[i];
+    selected = { row, lane: i };
+    drawBoxes();
+    root.querySelector(`[data-box="${key}"]`).focus({ preventScroll: true });
+    move = (p) => {
+      if (d.grip) { row.w = Math.round(clamp(2 * (p.x - b.x), 3, pic.w)); row.h = Math.round(clamp(2 * (p.y - b.y), 5, pic.h)); }
+      else old.forEach((o, k) => { if (k === i || e.shiftKey) row.boxes[k] = { x: clamp(o.x + p.x - from.x, w / 2, pic.w - w / 2), y: clamp(o.y + p.y - from.y, h / 2, pic.h - h / 2) }; });
+      changed(row);
+    };
+  } else {
+    const s = $('stage'), start = { x: e.clientX + s.scrollLeft, y: e.clientY + s.scrollTop };
+    move = (_, q) => { s.scrollLeft = start.x - q.clientX; s.scrollTop = start.y - q.clientY; };
+  }
+  e.preventDefault();
+  let last = null, frame = 0;
+  const run = () => { frame = 0; if (last) move(place(last), last); };
+  const onMove = (q) => { if (q.pointerId === e.pointerId) { last = q; frame ||= requestAnimationFrame(run); } };
+  const done = (q) => {
+    if (q.pointerId !== e.pointerId) return;
+    removeEventListener('pointermove', onMove); removeEventListener('pointerup', done); removeEventListener('pointercancel', done);
+    cancelAnimationFrame(frame);
+    if (last) run();
+    up();
+  };
+  addEventListener('pointermove', onMove); addEventListener('pointerup', done); addEventListener('pointercancel', done);
+});
+$('overlay').addEventListener('focusin', (e) => {
+  const key = e.target.dataset.box;
+  if (!key) return;
+  const [r, i] = key.split(':').map(Number);
+  if (selected?.row === rows[r] && selected.lane === i) return;
+  selected = { row: rows[r], lane: i };
+  drawBoxes();
+});
+$('overlay').addEventListener('keydown', (e) => {
+  const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (!step || !e.target.dataset.box) return;
+  e.preventDefault();
+  const [r, i] = e.target.dataset.box.split(':').map(Number), row = rows[r], { pic } = images[current];
+  row.boxes = row.boxes.map((b, k) => (k === i || e.shiftKey ? { x: clamp(b.x + step[0], row.w / 2, pic.w - row.w / 2), y: clamp(b.y + step[1], row.h / 2, pic.h - row.h / 2) } : b));
+  changed(row);
+});
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && mode && !$('about').open) setMode(null); });
+
+// ---------- the table with one column per lane ----------
+const cell = {}; // the parts that change while a box moves
+function drawTable() {
+  const options = (keys, now, prefix) => keys.map((k) => el('option', { value: k, selected: k === now }, t(prefix + k)));
+  const head = el('tr', {}, el('td', { className: 'corner' }), ...lanes.map((l, i) => {
+    const b = el('button', { type: 'button', ariaLabel: t('lane', { n: i + 1 }), onclick: () => { l.skip = !l.skip; render(); $('lanes').querySelectorAll('thead button')[i].focus(); } }, String(i + 1));
+    b.setAttribute('aria-pressed', !l.skip);
+    return el('th', { scope: 'col' }, b);
+  }));
+  const input = (label, props, i, set) => { const e = el('input', { ariaLabel: label, disabled: lanes[i].skip, ...props }); e.oninput = () => { set(e.value); values(); }; return el('td', {}, e); };
+  const list = el('datalist', { id: 'groupNames' });
+  const group = el('tr', {}, el('th', { scope: 'row' }, t('group'), list), ...lanes.map((l, i) => { const c = input(t('groupOf', { n: i + 1 }), { type: 'text', value: l.group }, i, (v) => { l.group = v; }); c.firstChild.setAttribute('list', 'groupNames'); return c; }));
+  const load = el('tr', {}, el('th', { scope: 'row' }, t('load')), ...lanes.map((l, i) => input(t('loadOf', { n: i + 1 }), { type: 'text', inputMode: 'decimal', value: l.load === null ? '' : String(l.load).replace('.', lang === 'nl' ? ',' : '.') }, i, (v) => { const n = Kit.number(v); l.load = n > 0 ? n : null; })));
+  cell.list = list;
+  const bodies = rows.map((row) => {
+    const size = (key, label, least) => { const e = el('input', { type: 'number', min: least, value: Math.round(row[key]), ariaLabel: `${label}, ${nameOf(row)}` }); e.onchange = () => { row[key] = clamp(Math.round(Number(e.value)) || least, least, images[row.image].pic[key]); e.value = row[key]; changed(row); }; row[key + 'Input'] = e; return e; };
+    const name = el('input', { type: 'text', value: row.name, placeholder: nameOf(row), ariaLabel: t('nameOf', { n: rows.indexOf(row) + 1 }) });
+    name.oninput = () => { row.name = name.value.trim(); values(); drawBoxes(); };
+    const bg = el('select', { onchange: (e) => { row.bg = e.target.value; changed(row); } }, ...options(['line', 'low', 'sides', 'none'], row.bg, 'bg_'));
+    const id = el('div', { className: `id b${row.colour}` }, name, el('label', {}, t('background'), bg), el('label', {}, t('size'), el('span', {}, size('w', t('width'), 3), ' × ', size('h', t('height'), 5))),
+      el('button', { type: 'button', onclick: () => { rows = rows.filter((x) => x !== row); selected = null; render(); } }, t('remove')));
+    row.cells = lanes.map(() => ({ crop: el('canvas'), volume: el('td', { className: 'num' }), ratio: el('td', { className: 'num' }), relative: el('td', { className: 'num strong' }) }));
+    row.ratioHead = el('th', { scope: 'row' });
+    row.relativeHead = el('th', { scope: 'row' });
+    row.ratioRow = el('tr', {}, row.ratioHead, ...row.cells.map((c) => c.ratio));
+    row.relativeRow = el('tr', {}, row.relativeHead, ...row.cells.map((c) => c.relative));
+    return el('tbody', { className: 'strip' }, el('tr', {}, el('th', { scope: 'row' }, id), ...row.cells.map((c) => el('td', {}, c.crop))),
+      el('tr', {}, el('th', { scope: 'row' }, t('volume')), ...row.cells.map((c) => c.volume)), row.ratioRow, row.relativeRow);
+  });
+  $('lanes').replaceChildren(el('thead', {}, head), el('tbody', {}, group, load), ...bodies);
+  $('laneCount').value = lanes.length;
+}
+// The band itself, with one contrast for the whole row, so that lanes can be compared by eye. Saturated pixels are magenta.
+function drawCrops(row) {
+  const { pic } = images[row.image], all = [], limit = Calc.ceiling(pic, row), sig = Calc.signal(pic, row.dark);
+  const places = row.boxes.map((b) => Calc.edges(pic, row, b));
+  for (const e of places) for (let y = e.y; y < e.y + e.h; y += 2) for (let x = e.x; x < e.x + e.w; x += 2) all.push(pic.data[y * pic.w + x]);
+  const s = Calc.sort(all), lo = s[Math.floor(s.length * 0.002)], hi = s[Math.floor(s.length * 0.998)], k = 255 / (hi - lo || 1);
+  places.forEach((e, i) => {
+    const c = row.cells[i].crop, g = c.getContext('2d');
+    c.width = e.w; c.height = e.h;
+    const out = g.createImageData(e.w, e.h), px = new Uint32Array(out.data.buffer);
+    for (let y = 0, p = 0; y < e.h; y++) for (let x = 0; x < e.w; x++, p++) {
+      const at = (e.y + y) * pic.w + e.x + x, v = clamp((pic.data[at] - lo) * k, 0, 255) | 0;
+      px[p] = limit !== null && sig(at) >= limit ? 0xffb000e0 : 0xff000000 | (v << 16) | (v << 8) | v;
+    }
+    g.putImageData(out, 0, 0);
+    c.classList.toggle('off', lanes[i].skip);
+  });
+}
+const two = (x) => x.toLocaleString(lang === 'nl' ? 'nl-NL' : 'en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const digits = (x) => { const a = Math.abs(x); return num(x, a >= 100 ? 0 : a >= 1 ? 2 : 4); };
+function values() {
+  if (!rows.length) return;
+  const { names } = measure();
+  cell.list.replaceChildren(...names.map((n) => el('option', { value: n })));
+  for (const row of rows) {
+    drawCrops(row);
+    if (document.activeElement !== row.wInput) row.wInput.value = Math.round(row.w);
+    if (document.activeElement !== row.hInput) row.hInput.value = Math.round(row.h);
+    row.ratioRow.hidden = !row.result || !refer;
+    row.relativeRow.hidden = !row.result || !base;
+    if (refer) row.ratioHead.textContent = t('per', { ref: nameOf(refer) });
+    row.relativeHead.textContent = t('relative', { base });
+    row.cells.forEach((c, i) => {
+      const m = row.m[i], skip = lanes[i].skip;
+      c.volume.replaceChildren(skip ? '–' : digits(m.volume), ...row.flags[i].map((f) => el('span', { className: 'flag' }, t('f_' + f))));
+      const ratio = refer && row.volumes[i] !== null && refer.volumes[i] > 0 ? row.volumes[i] / refer.volumes[i] : null;
+      c.ratio.textContent = ratio === null ? '–' : digits(ratio);
+      const rel = row.result?.relative[i] ?? null;
+      c.relative.textContent = rel === null ? '–' : two(rel);
+    });
+  }
+  drawResults(names);
+}
+
+// ---------- results ----------
+function warnings(groups) {
+  const out = [];
+  for (const row of rows) {
+    const name = nameOf(row);
+    for (const f of ['saturated', 'faint', 'edge', 'overlap', 'outside']) {
+      const hit = row.flags.flatMap((list, i) => (list.includes(f) ? [i + 1] : []));
+      if (hit.length) out.push(t('c_' + f, { name, lanes: laneList(hit) }));
+    }
+    if (row.linear && !row.linear.range) out.push(t('c_none', { name }));
+  }
+  if (refer) { const cv = Calc.cv(refer.volumes.filter((_, i) => groups[i])); if (cv > 20) out.push(t('c_cv', { name: nameOf(refer), cv: num(cv, 0) })); }
+  else if (base) out.push(t('c_alone'));
+  return out;
+}
+function drawResults(names) {
+  const groups = lanes.map((l) => (l.skip ? '' : l.group.trim())), list = warnings(groups);
+  $('checks').className = list.length ? '' : 'fine';
+  $('checks').replaceChildren(...(list.length ? list : [t('fine')]).map((x) => el('li', {}, x)));
+  $('reference').replaceChildren(el('option', { value: -1 }, t('noReference')), ...rows.map((r, i) => el('option', { value: i, selected: r === refer }, nameOf(r))));
+  $('base').replaceChildren(...names.map((n) => el('option', { value: n, selected: n === base }, n)));
+  $('base').disabled = !names.length;
+  const targets = base ? rows.filter((r) => r.result) : [];
+  $('saveChart').disabled = !targets.length;
+  $('charts').replaceChildren(...(targets.length ? targets.map((row) => {
+    const c = el('canvas', { role: 'img', ariaLabel: `${nameOf(row)}: ${row.result.groups.map((g) => `${g.name} ${num(g.mean, 2)}`).join(', ')}` });
+    drawChart(c, row, screenInk());
+    const table = el('table', {}, el('tr', {}, ...['sample', 'n', 'mean', 'sd'].map((k) => el('th', { scope: 'col' }, t(k)))),
+      ...row.result.groups.map((g) => el('tr', {}, el('td', {}, g.name), el('td', {}, String(g.n)), el('td', {}, two(g.mean)), el('td', {}, g.sd === null ? '–' : two(g.sd)))));
+    return el('figure', {}, el('figcaption', {}, nameOf(row)), c, table);
+  }) : [el('p', {}, t('needGroup'))]));
+  $('lanesNote').hidden = !targets.length;
+  const series = rows.filter((r) => r.linear);
+  $('linear').hidden = !series.length;
+  $('linearCharts').replaceChildren(...series.map((row) => {
+    const c = el('canvas', { role: 'img', ariaLabel: nameOf(row) }), { range } = row.linear;
+    drawSeries(c, row, screenInk());
+    return el('figure', {}, el('figcaption', {}, nameOf(row)), c, el('p', {}, range ? t('range', { from: num(range.from.load, 3), to: num(range.to.load, 3) }) : t('noRange')));
+  }));
+  $('method').value = methodText();
+}
+const screenInk = () => ({ ink: colour('ink'), dim: colour('dim'), rule: colour('rule'), paper: colour('paper'), row: (r) => colour(`s${r.colour}`) });
+const printInk = { ink: '#15191c', dim: '#50595e', rule: '#c3cacd', paper: '#fff', row: (r) => ['#0b5fbd', '#c02a3d', '#187a4b', '#94600a', '#7a3fa8'][r.colour] };
+// Round steps for an axis from 0 to max.
+function ticks(max, count = 4) {
+  const raw = max / count, p = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].find((k) => k * p >= raw) * p;
+  return Array.from({ length: Math.ceil(max / step - 1e-9) + 1 }, (_, i) => i * step);
+}
+function canvasFor(c, w, h, scale) {
+  c.width = w * scale; c.height = h * scale;
+  const g = c.getContext('2d');
+  g.scale(scale, scale);
+  return g;
+}
+const FONT = '"Segoe UI",system-ui,sans-serif';
+function frame(g, w, h, box, steps, top, label, ink) {
+  g.fillStyle = ink.paper; g.fillRect(0, 0, w, h);
+  g.font = `12px ${FONT}`; g.textBaseline = 'middle'; g.textAlign = 'right'; g.lineWidth = 1;
+  for (const v of steps) {
+    const y = Math.round(box.b - (v / top) * (box.b - box.t)) + 0.5;
+    g.strokeStyle = v ? ink.rule : ink.ink; g.beginPath(); g.moveTo(box.l, y); g.lineTo(box.r, y); g.stroke();
+    g.fillStyle = ink.dim; g.fillText(top >= 1e5 && v ? v.toExponential(1).replace('.', lang === 'nl' ? ',' : '.').replace('e+', 'e') : num(v, 3), box.l - 7, y);
+  }
+  g.save(); g.translate(13, (box.t + box.b) / 2); g.rotate(-Math.PI / 2); g.textAlign = 'center'; g.fillStyle = ink.dim; g.fillText(label, 0, 0); g.restore();
+}
+function fitText(g, s, w) { if (g.measureText(s).width <= w) return s; while (s.length > 1 && g.measureText(s + '…').width > w) s = s.slice(0, -1); return s + '…'; }
+function drawChart(c, row, ink, scale = 2) { // every lane is a dot; the line is the mean
+  const w = 460, h = 260, g = canvasFor(c, w, h, scale), box = { l: 62, r: w - 8, t: 14, b: h - 30 }, { groups } = row.result;
+  const most = Math.max(1, ...groups.flatMap((q) => q.values)) * 1.08, steps = ticks(most), top = steps.at(-1), Y = (v) => box.b - (Math.max(0, v) / top) * (box.b - box.t);
+  frame(g, w, h, box, steps, top, fitText(g, t('chartY', { base }), 200), ink);
+  const each = (box.r - box.l) / groups.length;
+  groups.forEach((q, i) => {
+    const x = box.l + each * (i + 0.5), half = Math.min(each * 0.32, 46);
+    g.fillStyle = ink.row(row); g.globalAlpha = 0.18; g.fillRect(x - half, Y(q.mean), half * 2, box.b - Y(q.mean)); g.globalAlpha = 1;
+    g.fillRect(x - half, Y(q.mean) - 1.5, half * 2, 3);
+    q.values.forEach((v, k) => {
+      const dx = q.values.length > 1 ? (k / (q.values.length - 1) - 0.5) * half * 1.1 : 0;
+      g.beginPath(); g.arc(x + dx, Y(v), 4.5, 0, 7); g.fillStyle = ink.row(row); g.fill(); g.lineWidth = 1.5; g.strokeStyle = ink.paper; g.stroke();
+    });
+    g.fillStyle = ink.ink; g.textAlign = 'center'; g.font = `13px ${FONT}`; g.fillText(fitText(g, q.name, each - 6), x, box.b + 15);
+  });
+}
+function drawSeries(c, row, ink, scale = 2) {
+  const w = 460, h = 240, g = canvasFor(c, w, h, scale), box = { l: 70, r: w - 14, t: 14, b: h - 40 }, { points, range } = row.linear;
+  const per = range?.per ?? 0, last = points.at(-1).load * 1.05, xs = ticks(last, 8), right = xs.at(-1);
+  const steps = ticks(Math.max(1e-9, ...points.map((p) => p.volume), per * points.at(-1).load) * 1.05), top = steps.at(-1);
+  const X = (v) => box.l + (v / right) * (box.r - box.l), Y = (v) => box.b - (Math.max(0, v) / top) * (box.b - box.t);
+  frame(g, w, h, box, steps, top, t('volume'), ink);
+  g.fillStyle = ink.dim; g.textAlign = 'center';
+  for (const v of xs) g.fillText(num(v, 3), X(v), box.b + 13);
+  g.fillText(t('load'), (box.l + box.r) / 2, h - 9);
+  g.strokeStyle = g.fillStyle = ink.row(row);
+  if (range) {
+    g.lineWidth = 2; g.beginPath(); g.moveTo(X(range.from.load), Y(per * range.from.load)); g.lineTo(X(range.to.load), Y(per * range.to.load)); g.stroke();
+    g.setLineDash([3, 5]); g.beginPath(); g.moveTo(X(0), Y(0)); g.lineTo(X(points.at(-1).load), Y(per * points.at(-1).load)); g.stroke(); g.setLineDash([]);
+  }
+  for (const p of points) { g.beginPath(); g.arc(X(p.load), Y(p.volume), 5, 0, 7); g.fillStyle = p.ok ? ink.row(row) : ink.paper; g.fill(); g.lineWidth = 2; g.stroke(); }
+}
+function methodText() {
+  const used = [...new Set(rows.map((r) => r.image))], groups = lanes.map((l) => (l.skip ? '' : l.group.trim()));
+  const sat = rows.flatMap((r) => { const hit = r.flags.flatMap((f, i) => (f.includes('saturated') ? [i + 1] : [])); return hit.length ? [`${nameOf(r)}, ${t('lane', { n: laneList(hit) }).toLowerCase()}`] : []; });
+  return t('method', { v: TOOL.version, files: used.map((i) => images[i].name).join(', '), sizes: rows.map((r) => `${nameOf(r)} ${Math.round(r.w)} × ${Math.round(r.h)}`).join('; '), bg: [...new Set(rows.map((r) => t('bg_' + r.bg)))].join('; '),
+    norm: (used.some((i) => images[i].pic.od) ? t('m_od') + ' ' : '') + (refer ? t('m_norm', { ref: nameOf(refer) }) : t('m_alone')), rel: base && groups.some(Boolean) ? t('m_rel', { base }) : '', sat: sat.length ? t('m_sat', { what: sat.join('; ') }) : t('m_nosat') }).replace(/  +/g, ' ');
+}
+
+// ---------- saving ----------
+function table() {
+  const round = (x, n = 6) => (x === null || x === undefined || !Number.isFinite(x) ? '' : Number(x.toPrecision(n)));
+  const out = [TEXT[lang].csv];
+  for (const row of rows) lanes.forEach((l, i) => {
+    const m = row.m[i], ref = row !== refer && refer && !l.skip, ratio = ref && refer.volumes[i] > 0 ? m.volume / refer.volumes[i] : null;
+    out.push([images[row.image].name, nameOf(row), i + 1, l.skip ? t('yes') : '', l.group.trim(), l.load ?? '', m.x, m.y, m.w, m.h, round(m.raw, 9), round(m.background, 9), round(m.volume, 9), round(m.saturated * 100, 3), row.flags[i].map((f) => t('f_' + f)).join(', '), ref ? nameOf(refer) : '', round(ratio), round(row.result?.relative[i]), row.result && base ? base : '']);
+  });
+  return out;
+}
+const toFile = (canvas, name) => canvas.toBlob((b) => download(name, b, 'image/png'));
+function picture() { // every image with rows on it, as shown, with its boxes
+  const used = [...new Set(rows.map((r) => r.image))], keep = current, parts = [];
+  for (const i of used) {
+    current = i;
+    drawPhoto();
+    const copy = el('canvas', { width: $('photo').width, height: $('photo').height });
+    copy.getContext('2d').drawImage($('photo'), 0, 0);
+    parts.push({ i, copy });
+  }
+  current = keep;
+  drawPhoto();
+  const width = Math.max(1200, ...parts.map((p) => p.copy.width)), pad = Math.round(width / 40), size = Math.round(width / 60);
+  const scaled = parts.map((p) => ({ ...p, z: (width - 2 * pad) / p.copy.width })), names = (i) => rows.filter((r) => r.image === i);
+  const out = el('canvas', { width, height: scaled.reduce((h, p) => h + p.copy.height * p.z + pad + size * 3.4, pad) }), g = out.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, out.width, out.height);
+  let y = pad;
+  for (const { i, copy, z } of scaled) {
+    g.font = `600 ${size}px ${FONT}`; g.textBaseline = 'top'; g.textAlign = 'left'; g.fillStyle = '#15191c'; g.fillText(fitText(g, images[i].name, width - 2 * pad), pad, y);
+    let x = pad;
+    for (const r of names(i)) { g.fillStyle = printInk.row(r); g.fillText(nameOf(r), x, y + size * 1.5); x += g.measureText(nameOf(r)).width + size * 1.5; }
+    y += size * 3.4;
+    g.drawImage(copy, pad, y, copy.width * z, copy.height * z);
+    for (const r of names(i)) r.boxes.forEach((b, k) => {
+      const e = Calc.edges(images[i].pic, r, b), at = [pad + e.x * z, y + e.y * z, e.w * z, e.h * z];
+      g.setLineDash([]); g.lineWidth = size / 4; g.strokeStyle = '#fff'; g.strokeRect(...at);
+      g.lineWidth = size / 9; g.strokeStyle = printInk.row(r); if (lanes[k].skip) g.setLineDash([size / 3, size / 3]); g.strokeRect(...at);
+      g.setLineDash([]); g.textAlign = 'center'; g.textBaseline = 'bottom'; g.lineWidth = size / 4; g.strokeStyle = '#fff'; g.lineJoin = 'round';
+      g.strokeText(String(k + 1), at[0] + at[2] / 2, at[1] - 2); g.fillStyle = printInk.row(r); g.fillText(String(k + 1), at[0] + at[2] / 2, at[1] - 2);
+    });
+    y += copy.height * z + pad;
+  }
+  return out;
+}
+function charts() { // all charts below each other, on white
+  const list = rows.filter((r) => r.result).map((r) => { const c = el('canvas'); drawChart(c, r, printInk, 3); return { c, r }; }), head = 84;
+  const out = el('canvas', { width: list[0].c.width, height: list.reduce((h, q) => h + q.c.height + head, 0) }), g = out.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, out.width, out.height);
+  let y = 0;
+  for (const { c, r } of list) { g.fillStyle = '#15191c'; g.font = `600 45px ${FONT}`; g.textBaseline = 'middle'; g.fillText(fitText(g, nameOf(r), out.width - 60), 30, y + head / 2); g.drawImage(c, 0, y + head); y += c.height + head; }
+  return out;
+}
+
+// ---------- everything ----------
+function render() {
+  const has = images.length > 0;
+  $('start').hidden = has;
+  $('work').hidden = !has;
+  $('clear').disabled = !has;
+  $('status').textContent = message ? message() : '';
+  $('sources').replaceChildren(...TEXT[lang].sources.map((s, i) => el('li', {}, el('a', { href: SOURCES[i], target: '_blank', rel: 'noreferrer' }, s))));
+  document.querySelector('.lanes').replaceChildren(...[0.9, 0.85, 0.95, 0.35, 0.3, 0.4, 0.1, 0.25, 0.5, 0.9].map((o) => { const i = el('i'); i.style.opacity = o; return i; }));
+  if (!has) return;
+  const image = images[current];
+  $('tabs').hidden = images.length < 2;
+  $('tabs').replaceChildren(...images.map((x, i) => { const b = el('button', { type: 'button', onclick: () => { current = i; zoom = null; setMode(null); render(); } }, x.name); b.setAttribute('aria-pressed', i === current); return b; }));
+  $('zoomIn').ariaLabel = t('zoomIn');
+  $('zoomOut').ariaLabel = t('zoomOut');
+  $('black').value = image.black;
+  $('white').value = image.white;
+  $('polarity').replaceChildren(...['auto', 'dark', 'light'].map((k) => el('option', { value: k, selected: k === image.polarity }, t('pol_' + k))));
+  $('polarity').disabled = image.pic.od;
+  $('scale').replaceChildren(...['linear', 'od'].map((k) => el('option', { value: k, selected: k === image.scale }, t('scale_' + k))));
+  $('scale').disabled = !image.pic.top;
+  $('imageNote').textContent = image.notes.map((n) => t(n, { name: image.name })).join(' ');
+  $('imageNote').hidden = !image.notes.length;
+  setMode(mode);
+  $('bench').hidden = $('results').hidden = !rows.length;
+  drawPhoto();
+  if (rows.length) { drawTable(); values(); }
+  drawBoxes();
+}
+$('example').onclick = openExample;
+$('addBand').onclick = () => setMode(mode === 'band' ? null : 'band');
+$('addTotal').onclick = () => setMode(mode === 'total' ? null : 'total');
+$('zoomIn').onclick = () => setZoom(layout() * 1.4);
+$('zoomOut').onclick = () => setZoom(layout() / 1.4);
+$('zoomFit').onclick = () => setZoom(null);
+$('stage').addEventListener('wheel', (e) => { if (!e.ctrlKey) return; e.preventDefault(); setZoom(layout() * (e.deltaY < 0 ? 1.2 : 1 / 1.2)); }, { passive: false });
+for (const k of ['black', 'white']) $(k).oninput = () => {
+  const image = images[current];
+  image[k] = Number($(k).value);
+  if (image.white <= image.black) { if (k === 'black') image.black = Math.max(0, image.white - 1); else image.white = Math.min(1000, image.black + 1); $(k).value = image[k]; }
+  drawPhoto();
+};
+const redo = () => { rows.forEach((r) => { if (r.image === current) { const { pic, polarity } = images[current]; r.dark = pic.od || polarity === 'dark' ? true : polarity === 'light' ? false : Calc.isDark(pic, r.rect); r.dirty = true; } }); render(); };
+$('polarity').onchange = () => { images[current].polarity = $('polarity').value; redo(); };
+$('scale').onchange = () => { const image = images[current]; image.scale = $('scale').value; image.pic.od = image.scale === 'od'; redo(); };
+$('laneCount').onchange = () => {
+  const n = clamp(Math.round(Number($('laneCount').value)) || 1, 1, 60);
+  if (n !== lanes.length) { setLanes(n); rows.forEach((r) => find(r, n)); selected = null; }
+  render();
+};
+$('reference').onchange = () => { refer = rows[$('reference').value] ?? null; values(); };
+$('base').onchange = () => { base = $('base').value; values(); };
+$('save').onclick = () => download(t('outCsv'), Kit.toCsv(table(), lang));
+$('savePicture').onclick = () => toFile(picture(), t('outPicture'));
+$('saveChart').onclick = () => toFile(charts(), t('outChart'));
+onFiles(open);
+start();
+$('theme').addEventListener('change', () => { if (rows.length) values(); });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (rows.length) values(); });
+addEventListener('resize', () => { if (images.length) drawBoxes(); });
+</script>
+</body>
+</html>

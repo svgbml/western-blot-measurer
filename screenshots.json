@@ -1,0 +1,8 @@
+{
+  "build": "node build.js",
+  "page": "dist/Western-Blot-Measurer.html",
+  "dark": true,
+  "shots": [
+    { "name": "overview", "alt": "Het voorbeeld in Blotmeter", "steps": [{ "click": "#example" }] }
+  ]
+}

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- CSP -->
+<title>Blotmeter</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="bar">
+  <h1 data-t="app"></h1>
+  <label class="file act"><span data-t="choose"></span><input type="file" id="files" multiple accept=".tif,.tiff,.gel,.png,.jpg,.jpeg,.webp,.bmp"></label>
+  <p id="status" role="status"></p>
+  <div class="row end">
+    <label class="inline"><span data-t="theme"></span><select id="theme"></select></label>
+    <button type="button" id="clear" data-t="clear"></button>
+    <button type="button" id="help" data-t="help"></button>
+    <button type="button" id="lang"></button>
+  </div>
+</header>
+<div id="update" role="status" hidden>
+  <p id="updateText"></p>
+  <button type="button" id="updateInstall" class="act" data-t="updateInstall"></button>
+  <button type="button" id="updateLater" data-t="updateLater"></button>
+</div>
+<main>
+  <section id="start">
+    <div class="lanes" aria-hidden="true"></div>
+    <h2 data-t="startTitle"></h2>
+    <p data-t="startText"></p>
+    <div class="row"><button type="button" id="example" class="act" data-t="example"></button><span class="dim" data-t="privacy"></span></div>
+  </section>
+  <div id="work" hidden>
+    <section id="viewer" aria-labelledby="viewerTitle">
+      <h2 id="viewerTitle" class="sr" data-t="viewerTitle"></h2>
+      <div id="tabs" class="row"></div>
+      <div class="row tools">
+        <button type="button" id="addBand" class="act" aria-pressed="false" data-t="addBand"></button>
+        <button type="button" id="addTotal" aria-pressed="false" data-t="addTotal"></button>
+        <span class="gap"></span>
+        <button type="button" id="zoomOut">−</button><button type="button" id="zoomFit" data-t="zoomFit"></button><button type="button" id="zoomIn">+</button>
+      </div>
+      <p id="tip" class="dim"></p>
+      <div id="stage" tabindex="-1"><div id="sheet"><canvas id="photo"></canvas><svg id="overlay" xmlns="http://www.w3.org/2000/svg"></svg></div></div>
+      <div class="row view">
+        <label class="inline"><span data-t="black"></span><input type="range" id="black" min="0" max="1000"></label>
+        <label class="inline"><span data-t="white"></span><input type="range" id="white" min="0" max="1000"></label>
+        <span class="dim" data-t="viewOnly"></span>
+        <span class="gap"></span>
+        <label class="inline"><span data-t="polarity"></span><select id="polarity"></select></label>
+        <label class="inline"><span data-t="scale"></span><select id="scale"></select></label>
+      </div>
+      <p id="imageNote" class="warn"></p>
+    </section>
+    <section id="bench" hidden aria-labelledby="benchTitle">
+      <div class="head"><h2 id="benchTitle" data-t="benchTitle"></h2>
+        <label class="inline"><span data-t="laneCount"></span><input type="number" id="laneCount" min="1" max="60"></label></div>
+      <div class="scroll" id="lanesScroll"><table id="lanes"></table></div>
+      <p class="dim" data-t="benchHint"></p>
+    </section>
+    <section id="results" hidden aria-labelledby="resultsTitle">
+      <div class="head"><h2 id="resultsTitle" data-t="resultsTitle"></h2>
+        <div class="row">
+          <label class="inline"><span data-t="reference"></span><select id="reference"></select></label>
+          <label class="inline"><span data-t="base"></span><select id="base"></select></label>
+        </div></div>
+      <ul id="checks"></ul>
+      <div id="charts"></div>
+      <p id="lanesNote" class="dim" data-t="lanesNote"></p>
+      <div id="linear" hidden><h3 data-t="linearTitle"></h3><p class="dim" data-t="linearText"></p><div id="linearCharts"></div></div>
+      <div class="row"><button type="button" id="save" class="act" data-t="save"></button><button type="button" id="savePicture" data-t="savePicture"></button><button type="button" id="saveChart" data-t="saveChart"></button></div>
+      <details><summary data-t="methodTitle"></summary><textarea id="method" readonly rows="6"></textarea></details>
+    </section>
+  </div>
+</main>
+<span id="probe" hidden></span>
+<div id="hint" hidden data-t="release"></div>
+<dialog id="about" aria-labelledby="aboutTitle">
+  <h2 id="aboutTitle" data-t="help"></h2>
+  <h3 data-t="limitsTitle"></h3><ul id="limits"></ul>
+  <h3 data-t="sourcesTitle"></h3><ul id="sources"></ul>
+  <h3 data-t="networkTitle"></h3><p id="network"></p>
+  <div id="updates">
+    <h3 data-t="updateTitle"></h3>
+    <label class="check"><input type="checkbox" id="updateAuto"><span data-t="updateAuto"></span></label>
+    <div class="row"><button type="button" id="updateCheck" data-t="updateCheck"></button><a id="updatePage" target="_blank" rel="noreferrer" data-t="updatePage"></a></div>
+    <p id="updateState" role="status"></p>
+  </div>
+  <form method="dialog"><button class="act" data-t="close"></button></form>
+</dialog>
+<script src="tool.js"></script>
+<script src="kit-text.js"></script>
+<script src="kit.js"></script>
+<script src="tiff.js"></script>
+<script src="calc.js"></script>
+<script src="example.js"></script>
+<script src="text.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

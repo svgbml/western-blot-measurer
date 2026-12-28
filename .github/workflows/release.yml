@@ -1,0 +1,30 @@
+# Only starts by hand: Actions > Release > Run workflow. Publishes the version number that is in tool.js,
+# and puts the program on the branch "program", where the updater in the program looks.
+name: Release
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - run: node --test
+      - run: |
+          VERSION=$(node -p "require('./tool.js').version")
+          node build.js
+          gh release create "v$VERSION" dist/*.html --target "$GITHUB_SHA" --title "v$VERSION" --notes-file release-notes.md
+          cp dist/*.html "v$VERSION.html"
+          echo "{\"version\":\"$VERSION\",\"sha256\":\"$(sha256sum "v$VERSION.html" | cut -d' ' -f1)\"}" > latest.json
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git checkout -q --orphan program
+          git rm -rq --cached .
+          git add -f "v$VERSION.html" latest.json
+          git commit -qm "v$VERSION"
+          git push -f origin program
+        env:
+          GH_TOKEN: ${{ github.token }}
